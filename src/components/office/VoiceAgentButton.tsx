@@ -247,6 +247,36 @@ export function VoiceAgentButton() {
     await teardown();
   }, [teardown]);
 
+  // Step aside while a modal, calendar or dropdown popup is open.
+  const [popupOpen, setPopupOpen] = React.useState(false);
+  React.useEffect(() => {
+    const POPUP_SELECTOR =
+      '[role="dialog"], [aria-modal="true"], .react-datepicker-popper, .rdp, [role="listbox"]';
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const open = Array.from(document.querySelectorAll<HTMLElement>(POPUP_SELECTOR)).some(
+        (el) => el.offsetWidth > 0 && el.offsetHeight > 0 && el.getAttribute("aria-hidden") !== "true",
+      );
+      setPopupOpen(open);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style", "class", "aria-hidden"],
+    });
+    schedule();
+    return () => {
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
   if (!enabled || !status.data?.available) return null;
 
   const live = state === "live";
@@ -257,7 +287,9 @@ export function VoiceAgentButton() {
       {/* Hidden sink for the agent's audio tracks. */}
       <div ref={audioContainerRef} className="sr-only" aria-hidden="true" />
 
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3">
+      <div
+        className={`fixed bottom-6 right-6 z-30 flex flex-col items-end gap-3 ${popupOpen ? "pointer-events-none invisible" : ""}`}
+      >
         {(live || connecting || state === "error") && (
           <div className="w-80 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl ring-1 ring-slate-900/5">
             <div className="flex items-center gap-3 px-4 pb-3 pt-4">

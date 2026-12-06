@@ -17,8 +17,41 @@ class HomeShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(unreadCountProvider);
-    final isOwner =
-        ref.watch(authControllerProvider).user?.isPropertyOwner == true;
+    final user = ref.watch(authControllerProvider).user;
+    final isOwner = user?.isPropertyOwner == true;
+
+    // Role portals reuse the same three tabs with their own labels.
+    final List<(IconData, IconData, String)> tabs = user?.isComplianceOfficer == true
+        ? [
+            (Icons.shield_outlined, Icons.shield, 'Audit'),
+            (Icons.account_balance_outlined, Icons.account_balance, 'Finance'),
+            (Icons.fact_check_outlined, Icons.fact_check, 'Registers'),
+          ]
+        : user?.isConveyancer == true
+        ? [
+            (Icons.gavel_outlined, Icons.gavel, 'Matters'),
+            (Icons.savings_outlined, Icons.savings, 'Trust'),
+            (Icons.event_outlined, Icons.event, 'Deadlines'),
+          ]
+        : user?.isBondOriginator == true
+        ? [
+            (Icons.inbox_outlined, Icons.inbox, 'Queue'),
+            (Icons.trending_up_outlined, Icons.trending_up, 'Pipeline'),
+            (Icons.people_outline, Icons.people, 'Leads'),
+          ]
+        : [
+            (Icons.dashboard_outlined, Icons.dashboard, 'Home'),
+            (
+              isOwner ? Icons.sell_outlined : Icons.explore_outlined,
+              isOwner ? Icons.sell : Icons.explore,
+              isOwner ? 'Sell' : 'Invest',
+            ),
+            (
+              isOwner ? Icons.receipt_long_outlined : Icons.pie_chart_outline,
+              isOwner ? Icons.receipt_long : Icons.pie_chart,
+              isOwner ? 'My deals' : 'Portfolio',
+            ),
+          ];
 
     return Scaffold(
       body: navigationShell,
@@ -30,23 +63,12 @@ class HomeShell extends ConsumerWidget {
         ),
         indicatorColor: AppColors.gold.withValues(alpha: 0.25),
         destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(isOwner ? Icons.sell_outlined : Icons.explore_outlined),
-            selectedIcon: Icon(isOwner ? Icons.sell : Icons.explore),
-            label: isOwner ? 'Sell' : 'Invest',
-          ),
-          NavigationDestination(
-            icon: Icon(
-                isOwner ? Icons.receipt_long_outlined : Icons.pie_chart_outline),
-            selectedIcon:
-                Icon(isOwner ? Icons.receipt_long : Icons.pie_chart),
-            label: isOwner ? 'My deals' : 'Portfolio',
-          ),
+          for (final t in tabs)
+            NavigationDestination(
+              icon: Icon(t.$1),
+              selectedIcon: Icon(t.$2),
+              label: t.$3,
+            ),
           NavigationDestination(
             icon: _NotificationIcon(unread: unread, filled: false),
             selectedIcon: _NotificationIcon(unread: unread, filled: true),

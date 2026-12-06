@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../config/theme.dart';
 import '../../../core/format.dart';
+import '../../../core/document_picker.dart';
 import '../../../core/rental_financials.dart';
 import '../../../widgets/async_value_widget.dart';
 import '../../../widgets/rental_financials_section.dart';
@@ -743,9 +744,51 @@ class _SubmitLandPageState extends ConsumerState<_SubmitLandPage> {
   }
 
   Future<void> _addDocument() async {
-    final img = await _pickImage();
-    if (img != null) {
-      setState(() => _documents.add(_PickedDoc(kind: 'TITLE_DEED', file: img)));
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: const Text('Choose a file (PDF, Word, Excel)'),
+              onTap: () => Navigator.of(ctx).pop('file'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.document_scanner_outlined),
+              title: const Text('Photo / scan'),
+              onTap: () => Navigator.of(ctx).pop('photo'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+    _PickedFile? picked;
+    if (choice == 'file') {
+      try {
+        final doc = await pickDocumentFile();
+        if (doc != null) {
+          picked = _PickedFile(
+            name: doc.name,
+            mime: doc.mime,
+            base64: doc.base64,
+          );
+        }
+      } on DocumentTooLargeException {
+        _toast('Files must be 5 MB or smaller.');
+        return;
+      } catch (_) {
+        _toast('Could not read that file. Please try again.');
+        return;
+      }
+    } else {
+      picked = await _pickImage();
+    }
+    if (picked != null) {
+      final file = picked;
+      setState(() => _documents.add(_PickedDoc(kind: 'TITLE_DEED', file: file)));
     }
   }
 

@@ -25,9 +25,11 @@ import {
 
 const LEDGER_ROLES = ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"] as const;
 const LEDGER_MSG = "Only development managers and administrators can post to the ledger";
+// Independent compliance officer may read (never post) the ledger.
+const LEDGER_READ_ROLES = [...LEDGER_ROLES, "COMPLIANCE_OFFICER"] as const;
 
-async function requirePropertyAccess(authToken: string, propertyId: number) {
-  const user = await requireAuthenticatedUser(authToken, [...LEDGER_ROLES], LEDGER_MSG);
+async function requirePropertyAccess(authToken: string, propertyId: number, readOnly = false) {
+  const user = await requireAuthenticatedUser(authToken, [...(readOnly ? LEDGER_READ_ROLES : LEDGER_ROLES)], LEDGER_MSG);
   const property = await db.property.findUnique({ where: { id: propertyId }, select: { id: true } });
   if (!property) throw new TRPCError({ code: "NOT_FOUND", message: "Property not found" });
   return user;
@@ -40,28 +42,28 @@ async function requirePropertyAccess(authToken: string, propertyId: number) {
 export const getChartOfAccounts = baseProcedure
   .input(z.object({ authToken: z.string() }))
   .query(async ({ input }) => {
-    await requireAuthenticatedUser(input.authToken, [...LEDGER_ROLES], LEDGER_MSG);
+    await requireAuthenticatedUser(input.authToken, [...LEDGER_READ_ROLES], LEDGER_MSG);
     return CHART_OF_ACCOUNTS;
   });
 
 export const getTrialBalance = baseProcedure
   .input(z.object({ authToken: z.string(), propertyId: z.number() }))
   .query(async ({ input }) => {
-    await requirePropertyAccess(input.authToken, input.propertyId);
+    await requirePropertyAccess(input.authToken, input.propertyId, true);
     return readTrialBalance(input.propertyId);
   });
 
 export const getCapitalAccounts = baseProcedure
   .input(z.object({ authToken: z.string(), propertyId: z.number() }))
   .query(async ({ input }) => {
-    await requirePropertyAccess(input.authToken, input.propertyId);
+    await requirePropertyAccess(input.authToken, input.propertyId, true);
     return readCapitalAccounts(input.propertyId);
   });
 
 export const getLedgerEntries = baseProcedure
   .input(z.object({ authToken: z.string(), propertyId: z.number() }))
   .query(async ({ input }) => {
-    await requirePropertyAccess(input.authToken, input.propertyId);
+    await requirePropertyAccess(input.authToken, input.propertyId, true);
     return db.journalEntry.findMany({
       where: { propertyId: input.propertyId },
       orderBy: [{ entryDate: "desc" }, { id: "desc" }],

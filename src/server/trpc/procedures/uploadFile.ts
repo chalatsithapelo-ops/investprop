@@ -37,6 +37,32 @@ const MIME_TO_EXT: Record<string, string[]> = {
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
+const EXT_TO_MIME: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+
+/** Detect the real file family from magic bytes; null when unrecognised. */
+function sniffMime(buf: Buffer): string | null {
+  if (buf.length < 12) return null;
+  if (buf.subarray(0, 4).toString("latin1") === "%PDF") return "application/pdf";
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf[0] === 0x89 && buf.subarray(1, 4).toString("latin1") === "PNG") return "image/png";
+  if (buf.subarray(0, 3).toString("latin1") === "GIF") return "image/gif";
+  if (buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  if (buf[0] === 0x50 && buf[1] === 0x4b) return "application/zip"; // docx / xlsx
+  if (buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0) return "application/ole"; // doc / xls
+  return null;
+}
+
 /**
  * Server-side file upload mutation.
  *
@@ -68,14 +94,9 @@ export const uploadFile = baseProcedure
       });
     }
 
-    // Validate MIME type
-    const mime = (input.fileType || "").toLowerCase().trim();
-    if (!ALLOWED_MIME_TYPES.has(mime)) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: `File type "${mime || "unknown"}" is not allowed. Permitted: images, PDF, Word, Excel.`,
-      });
-    }
+    // Validate MIME type (clients such as the mobile picker often mislabel it,
+    // so it is only a hint — the real type comes from the file bytes below).
+    const clientMime = (input.fileType || "").toLowerCase().trim();
 
     // Decode the base64 content
     const buffer = Buffer.from(input.fileBase64, "base64");
@@ -99,14 +120,27 @@ export const uploadFile = baseProcedure
     const rawExt = input.fileName.includes(".")
       ? input.fileName.split(".").pop()!.toLowerCase().replace(/[^a-z0-9]/g, "")
       : "";
-    const allowedExts = MIME_TO_EXT[mime] ?? [];
-    if (!rawExt || !allowedExts.includes(rawExt)) {
+
+    const sniffed = sniffMime(buffer);
+    let ext = rawExt && EXT_TO_MIME[rawExt] ? rawExt : "";
+    if (!ext && ALLOWED_MIME_TYPES.has(clientMime)) ext = MIME_TO_EXT[clientMime]![0]!;
+    // Real image/PDF bytes win over a wrong filename extension.
+    if (sniffed && ["application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp"].includes(sniffed)) {
+      if (EXT_TO_MIME[ext] !== sniffed) ext = MIME_TO_EXT[sniffed]![0]!;
+    } else if (sniffed === "application/zip" && ext !== "docx" && ext !== "xlsx") {
+      throw new TRPCError({ code: "BAD_REQUEST", message: `File "${input.fileName}" is not a valid Word/Excel document.` });
+    } else if (sniffed === "application/ole" && ext !== "doc" && ext !== "xls") {
+      throw new TRPCError({ code: "BAD_REQUEST", message: `File "${input.fileName}" is not a valid Word/Excel document.` });
+    } else if (!sniffed) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: `File "${input.fileName}" is not a supported type. Permitted: images, PDF, Word, Excel.` });
+    }
+    if (!ext || !EXT_TO_MIME[ext]) {
       throw new TRPCError({
         code: "BAD_REQUEST",
-        message: `File extension ".${rawExt || "?"}" does not match content type ${mime}. Expected one of: ${allowedExts.join(", ")}.`,
+        message: `File "${input.fileName}" is not a supported type. Permitted: images, PDF, Word, Excel.`,
       });
     }
-    const ext = rawExt;
+    const mime = EXT_TO_MIME[ext]!;
     const objectName = `${timestamp}-${randomString}.${ext}`;
 
     const bucketName = env.MINIO_BUCKET_NAME;
@@ -134,7 +168,7 @@ export const uploadFile = baseProcedure
 
       // Upload to MinIO
       await minioClient.putObject(bucketName, objectName, buffer, buffer.length, {
-        "Content-Type": input.fileType || "application/octet-stream",
+        "Content-Type": mime,
       });
 
       const publicUrl = `${minioPublicBaseUrl}/${bucketName}/${objectName}`;

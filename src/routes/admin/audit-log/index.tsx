@@ -23,7 +23,7 @@ function AuditLogPage() {
   useEffect(() => {
     if (!hasHydrated) return;
     if (!user || !authToken) navigate({ to: "/login" });
-    if (user && user.role !== "ADMIN" && user.role !== "DEVELOPMENT_MANAGER") {
+    if (user && user.role !== "ADMIN" && user.role !== "DEVELOPMENT_MANAGER" && user.role !== "COMPLIANCE_OFFICER") {
       navigate({ to: "/dashboard" });
     }
   }, [user, authToken, hasHydrated]);

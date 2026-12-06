@@ -182,7 +182,7 @@ export const getKYCDocuments = baseProcedure
 
     // Manager mode: return all pending documents across all investors
     if (input.allPending) {
-      const managerRoles = ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER", "ADMIN"];
+      const managerRoles = ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER", "COMPLIANCE_OFFICER", "ADMIN"];
       if (!managerRoles.includes(user.role)) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Only managers can view all documents" });
       }
@@ -197,7 +197,7 @@ export const getKYCDocuments = baseProcedure
 
     // Only staff may read another investor's documents; investors are
     // restricted to their own records regardless of the investorId input.
-    const isStaff = ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"].includes(user.role);
+    const isStaff = ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER", "COMPLIANCE_OFFICER"].includes(user.role);
     const targetId = input.investorId && isStaff ? input.investorId : user.id;
 
     return db.kYCDocument.findMany({
@@ -225,7 +225,7 @@ export const reviewKYCDocument = baseProcedure
     const user = await getAuthenticatedUser(input.authToken);
     requireRole(
       user,
-      ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
+      ["COMPLIANCE_OFFICER", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
       "Only compliance staff can review KYC documents"
     );
 

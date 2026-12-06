@@ -51,7 +51,8 @@ function ShareIntegrityPage() {
   const isManager =
     user?.role === "DEVELOPMENT_MANAGER" ||
     user?.role === "PROJECT_MANAGER" ||
-    user?.role === "ADMIN";
+    user?.role === "ADMIN" ||
+    user?.role === "COMPLIANCE_OFFICER";
   useBlockPropertyOwner();
 
   const [tab, setTab] = useState<"provenance" | "audit">(isManager ? "audit" : "provenance");

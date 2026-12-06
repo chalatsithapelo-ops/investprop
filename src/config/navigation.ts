@@ -218,7 +218,7 @@ export const mainNavigationLinks: NavigationLink[] = [
     label: "FICA Verification",
     to: "/admin/fica-verification",
     icon: ShieldCheck,
-    roles: ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
+    roles: ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER", "COMPLIANCE_OFFICER"],
     description: "Verify investor identities and track FICA compliance status",
   },
   {
@@ -274,7 +274,7 @@ export const mainNavigationLinks: NavigationLink[] = [
     label: "Audit Log",
     to: "/admin/audit-log",
     icon: ShieldCheck,
-    roles: ["DEVELOPMENT_MANAGER", "ADMIN"],
+    roles: ["DEVELOPMENT_MANAGER", "ADMIN", "COMPLIANCE_OFFICER"],
     description: "Immutable POPIA-grade trail of every privileged action",
   },
   {
@@ -302,7 +302,7 @@ export const mainNavigationLinks: NavigationLink[] = [
     label: "Reconciliation",
     to: "/admin/reconciliation",
     icon: Scale,
-    roles: ["ADMIN", "DEVELOPMENT_MANAGER"],
+    roles: ["ADMIN", "DEVELOPMENT_MANAGER", "COMPLIANCE_OFFICER"],
     description: "Match payments against ledger entries",
   },
   {

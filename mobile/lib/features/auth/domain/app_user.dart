@@ -25,6 +25,15 @@ class AppUser extends Equatable {
   /// They see the Owner Portal instead of investor screens.
   bool get isPropertyOwner => role == 'PROPERTY_OWNER';
 
+  /// Independent compliance officer (Refuge Financial Services).
+  bool get isComplianceOfficer => role == 'COMPLIANCE_OFFICER';
+  bool get isConveyancer => role == 'CONVEYANCER';
+  bool get isBondOriginator => role == 'BOND_ORIGINATOR';
+
+  /// Roles that get a dedicated portal instead of the investor screens.
+  bool get isPortalRole =>
+      isComplianceOfficer || isConveyancer || isBondOriginator;
+
   /// Managers/admins can review the withdrawal queue and run the share
   /// conservation audit.
   bool get isManager =>
@@ -45,6 +54,9 @@ class AppUser extends Equatable {
     'PROJECT_MANAGER' => 'Project Manager',
     'PROPERTY_OWNER' => 'Property Owner',
     'CONTRACTOR' => 'Contractor',
+    'COMPLIANCE_OFFICER' => 'Compliance Officer',
+    'CONVEYANCER' => 'Conveyancer',
+    'BOND_ORIGINATOR' => 'Bond Originator',
     'ADMIN' => 'Administrator',
     _ => role,
   };

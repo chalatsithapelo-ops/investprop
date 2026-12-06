@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../config/theme.dart';
 import '../../../core/format.dart';
+import '../../../core/document_picker.dart';
 import '../../../widgets/rental_financials_section.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/owner_repository.dart';
@@ -98,6 +99,7 @@ class _OwnerPortalPageState extends ConsumerState<OwnerPortalPage> {
   String _condition = 'GOOD';
   DateTime? _leaseEndDate;
   bool _popiaConsent = false;
+  bool _agreementAccepted = false;
   bool _submitting = false;
 
   final List<_PickedImage> _images = [];
@@ -209,15 +211,61 @@ class _OwnerPortalPageState extends ConsumerState<OwnerPortalPage> {
   }
 
   Future<void> _addDocument() async {
-    final img = await _pickImage();
-    if (img != null) {
-      setState(() => _documents.add(_PickedDoc(kind: 'TITLE_DEED', file: img)));
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: const Text('Choose a file (PDF, Word, Excel)'),
+              onTap: () => Navigator.of(ctx).pop('file'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.document_scanner_outlined),
+              title: const Text('Photo / scan'),
+              onTap: () => Navigator.of(ctx).pop('photo'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+    _PickedImage? picked;
+    if (choice == 'file') {
+      try {
+        final doc = await pickDocumentFile();
+        if (doc != null) {
+          picked = _PickedImage(
+            name: doc.name,
+            mime: doc.mime,
+            base64: doc.base64,
+          );
+        }
+      } on DocumentTooLargeException {
+        _snack('Files must be 5 MB or smaller.', error: true);
+        return;
+      } catch (_) {
+        _snack('Could not read that file. Please try again.', error: true);
+        return;
+      }
+    } else {
+      picked = await _pickImage();
+    }
+    if (picked != null) {
+      final file = picked;
+      setState(() => _documents.add(_PickedDoc(kind: 'TITLE_DEED', file: file)));
     }
   }
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) {
       _snack('Please complete the required fields.', error: true);
+      return;
+    }
+    if (!_agreementAccepted) {
+      _snack('Please accept the engagement terms to submit.', error: true);
       return;
     }
     if (!_popiaConsent) {
@@ -284,6 +332,7 @@ class _OwnerPortalPageState extends ConsumerState<OwnerPortalPage> {
         tenancyStatus: _tenancy,
         conditionRating: _condition,
         popiaConsent: true,
+        agreementAccepted: true,
         marketValue: _num(_marketValue),
         reason: _reason.text.trim(),
         bedrooms: _int(_bedrooms),
@@ -580,6 +629,18 @@ class _OwnerPortalPageState extends ConsumerState<OwnerPortalPage> {
             _section('Contact & consent', [
               _text(_contactPhone, 'Contact phone (optional)'),
               _text(_contactEmail, 'Contact email (optional)'),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _agreementAccepted,
+                controlAffinity: ListTileControlAffinity.leading,
+                onChanged: (v) => setState(() => _agreementAccepted = v ?? false),
+                title: const Text(
+                  'I have read and agree to the engagement terms for this '
+                  'proposal. I understand it is not binding until a formal '
+                  'written agreement is signed by both parties. *',
+                  style: TextStyle(fontSize: 13),
+                ),
+              ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _popiaConsent,

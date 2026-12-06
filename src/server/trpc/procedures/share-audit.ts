@@ -17,7 +17,7 @@ import {
 //    shows how the shares were acquired, and their current valuation.
 // ═══════════════════════════════════════════════════════════════
 
-const AUDIT_ROLES = ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"] as const;
+const AUDIT_ROLES = ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER", "COMPLIANCE_OFFICER"] as const;
 
 // ─── Conservation audit (manager/admin) ────────────────────────
 

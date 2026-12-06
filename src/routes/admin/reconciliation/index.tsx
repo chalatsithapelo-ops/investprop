@@ -62,7 +62,7 @@ function ReconciliationPage() {
     if (!user || !authToken) navigate({ to: "/login" });
   }, [user, authToken, hasHydrated]);
 
-  const isAdmin = user?.role === "ADMIN" || user?.role === "DEVELOPMENT_MANAGER";
+  const isAdmin = user?.role === "ADMIN" || user?.role === "DEVELOPMENT_MANAGER" || user?.role === "COMPLIANCE_OFFICER";
 
   if (!user || !authToken) return null;
 

@@ -259,6 +259,8 @@ function CompliancePortalPage() {
 
         {/* Related compliance tools */}
         <div className="mb-6 flex flex-wrap gap-2">
+          <Link to="/compliance/finance" className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-500"><Landmark size={14} /> Financial oversight</Link>
+          <Link to="/admin/reconciliation" className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"><Scale size={14} /> Reconciliation</Link>
           <Link to="/fsca-readiness" className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"><ClipboardCheck size={14} /> FSCA readiness</Link>
           <Link to="/compliance-dashboard" className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"><Users size={14} /> FICA register</Link>
           <Link to="/admin/audit-log" className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"><Scale size={14} /> Audit log</Link>

@@ -35,7 +35,7 @@ export const reconcilePayouts = baseProcedure
   )
   .mutation(async ({ input }) => {
     const caller = await getAuthenticatedUser(input.authToken);
-    if (caller.role !== "ADMIN" && caller.role !== "DEVELOPMENT_MANAGER") {
+    if (caller.role !== "ADMIN" && caller.role !== "DEVELOPMENT_MANAGER" && caller.role !== "COMPLIANCE_OFFICER") {
       throw new TRPCError({ code: "FORBIDDEN", message: "Reconciliation is admin-only" });
     }
 

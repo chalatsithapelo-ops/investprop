@@ -104,7 +104,7 @@ export const verifyInvestorFica = baseProcedure
     const user = await getAuthenticatedUser(input.authToken);
     requireRole(
       user,
-      ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
+      ["COMPLIANCE_OFFICER", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
       "Only managers can verify FICA status",
     );
 
@@ -213,7 +213,7 @@ export const getInvestorsFicaStatus = baseProcedure
     const user = await getAuthenticatedUser(input.authToken);
     requireRole(
       user,
-      ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
+      ["COMPLIANCE_OFFICER", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
       "Only managers can view investor FICA status",
     );
 

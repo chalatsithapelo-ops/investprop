@@ -3,7 +3,7 @@ import { db } from "~/server/db";
 import { baseProcedure } from "~/server/trpc/main";
 import { getAuthenticatedUser, requireRole } from "~/server/trpc/auth-helpers";
 
-const COMPLIANCE_ROLES = ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"] as const;
+const COMPLIANCE_ROLES = ["COMPLIANCE_OFFICER", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"] as const;
 
 // ─── Get Compliance Dashboard Data ─────────────────────────────
 
@@ -256,7 +256,8 @@ export const getRegulatoryChecklist = baseProcedure
 export const getFSCAReadiness = baseProcedure
   .input(z.object({ authToken: z.string() }))
   .query(async ({ input }) => {
-    await getAuthenticatedUser(input.authToken);
+    const caller = await getAuthenticatedUser(input.authToken);
+    requireRole(caller, [...COMPLIANCE_ROLES], "Only compliance staff can view FSCA readiness");
 
     // ── 1. Scheme Operator Details ─────────────────────────────
     const totalProperties = await db.property.count();

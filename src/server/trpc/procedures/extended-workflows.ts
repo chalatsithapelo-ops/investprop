@@ -375,7 +375,7 @@ export const listAuditLog = baseProcedure
   )
   .query(async ({ input }) => {
     const user = await getAuthenticatedUser(input.authToken);
-    requireRole(user, ["ADMIN", "DEVELOPMENT_MANAGER"], "Admin only");
+    requireRole(user, ["ADMIN", "DEVELOPMENT_MANAGER", "COMPLIANCE_OFFICER"], "Admin only");
 
     const where: any = {};
     if (input.action) where.action = { contains: input.action, mode: "insensitive" };

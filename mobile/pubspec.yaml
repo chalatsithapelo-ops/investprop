@@ -53,6 +53,8 @@ dependencies:
   url_launcher: ^6.3.0
   # Camera / gallery capture for FICA (KYC) document uploads
   image_picker: ^1.1.2
+  # Pick PDF / Word / Excel files for supporting-document uploads
+  file_picker: ^8.1.2
   # Generate share certificate / statement / tax certificate PDFs
   pdf: ^3.11.1
   # Preview, print and share generated PDFs (save to device / share sheet)

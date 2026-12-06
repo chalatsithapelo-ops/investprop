@@ -23,6 +23,7 @@ class SaleProposalInput {
     required this.tenancyStatus,
     required this.conditionRating,
     required this.popiaConsent,
+    this.agreementAccepted = true,
     this.marketValue,
     this.reason,
     this.bedrooms,
@@ -60,6 +61,7 @@ class SaleProposalInput {
   final String tenancyStatus;
   final String conditionRating;
   final bool popiaConsent;
+  final bool agreementAccepted;
   final double? marketValue;
   final String? reason;
   final int? bedrooms;
@@ -97,6 +99,7 @@ class SaleProposalInput {
     'tenancyStatus': tenancyStatus,
     'conditionRating': conditionRating,
     'popiaConsent': popiaConsent,
+    'agreementAccepted': agreementAccepted,
     if (marketValue != null) 'marketValue': marketValue,
     if (reason != null && reason!.isNotEmpty) 'reason': reason,
     if (bedrooms != null) 'bedrooms': bedrooms,

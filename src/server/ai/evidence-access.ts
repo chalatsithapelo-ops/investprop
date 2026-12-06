@@ -6,7 +6,7 @@ import { db } from "~/server/db";
 export type EvidenceUser = Pick<User, "id" | "role">;
 
 export function isEvidenceStaff(user: EvidenceUser): boolean {
-  return ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"].includes(user.role);
+  return ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER", "COMPLIANCE_OFFICER"].includes(user.role);
 }
 
 export interface PropertyEvidenceAccessOptions {

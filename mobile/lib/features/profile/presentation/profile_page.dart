@@ -16,7 +16,7 @@ class ProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user;
-    final isOwner = user?.isPropertyOwner == true;
+    final isOwner = user?.isPropertyOwner == true || user?.isPortalRole == true;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),

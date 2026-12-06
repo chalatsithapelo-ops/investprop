@@ -975,13 +975,44 @@ model Acquisition {
   expectedTransferDate DateTime?
   actualTransferDate   DateTime?
   notes                String?
+  // Conveyancer trust-account tracking (ZAR) and Deeds Office milestones
+  trustFundsReceived   Float          @default(0)
+  trustFundsDisbursed  Float          @default(0)
+  lodgementDate        DateTime?
+  ratesClearanceExpiry DateTime?
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @default(now()) @updatedAt
   property             Property       @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   spv                  SPV?           @relation(fields: [spvId], references: [id])
+  checklist            ConveyancingChecklistItem[]
 
   @@index([transferStatus])
   @@index([spvId])
+}
+
+/// A step on a conveyancer's transfer checklist (FICA of parties, rates
+/// clearance, duty receipt, guarantees, lodgement ...). Required items gate
+/// completion of the matter so compliance can rely on a complete file.
+model ConveyancingChecklistItem {
+  id            Int         @id @default(autoincrement())
+  acquisitionId Int
+  key           String // stable code e.g. FICA_PARTIES, RATES_CLEARANCE
+  label         String
+  required      Boolean     @default(true)
+  sortOrder     Int         @default(0)
+  status        String      @default("PENDING") // PENDING | IN_PROGRESS | DONE | NOT_APPLICABLE
+  dueDate       DateTime?
+  completedAt   DateTime?
+  completedById Int?
+  documentUrl   String?
+  note          String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @default(now()) @updatedAt
+  acquisition   Acquisition @relation(fields: [acquisitionId], references: [id], onDelete: Cascade)
+
+  @@unique([acquisitionId, key])
+  @@index([acquisitionId])
+  @@index([status])
 }
 
 // ─── Fractional Ownership (Share Ledger) ─────────────────────────
@@ -2589,6 +2620,12 @@ model HomeLoanApplication {
   partnerId          Int? // routed bond-originator partner (for portal scoping)
   referralReference  String? // unique code handed to the originator (= ReferralLead.reference)
   originatorConfirmedAt DateTime? // originator acknowledged receipt of the application
+  // Originator pipeline tracking after offers (bank-side milestones)
+  bankStage          String? // APPROVAL_IN_PRINCIPLE | VALUATION | GRANT_SIGNED | LODGED | REGISTERED | PAID_OUT
+  bankStageAt        DateTime?
+  docsRequestedNote  String? // what the originator still needs from the applicant
+  docsRequestedAt    DateTime?
+  originatorNotes    String? // internal originator working notes
   status             HomeLoanApplicationStatus  @default(SUBMITTED)
   consentShareData   Boolean                    @default(false)
   applicantPhone     String?

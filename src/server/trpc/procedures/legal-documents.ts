@@ -159,7 +159,7 @@ export const getLegalDocuments = baseProcedure
 
     // Non-staff callers may only see property-level/shared documents and their
     // own personal documents — never another investor's share/tax certificates.
-    const isStaff = (LEGAL_STAFF_ROLES as readonly string[]).includes(user.role);
+    const isStaff = (LEGAL_STAFF_ROLES as readonly string[]).includes(user.role) || user.role === "COMPLIANCE_OFFICER";
     if (!isStaff) {
       where.OR = [{ generatedFor: null }, { generatedFor: user.id }];
     }
@@ -213,7 +213,7 @@ export const getLegalDocumentById = baseProcedure
 
     // Non-staff callers may only open property-level/shared documents or their
     // own personal documents — never another investor's certificate by id.
-    const isStaff = (LEGAL_STAFF_ROLES as readonly string[]).includes(user.role);
+    const isStaff = (LEGAL_STAFF_ROLES as readonly string[]).includes(user.role) || user.role === "COMPLIANCE_OFFICER";
     if (!isStaff && doc.generatedFor !== null && doc.generatedFor !== user.id) {
       throw new TRPCError({ code: "FORBIDDEN", message: "You do not have access to this document" });
     }

@@ -7,6 +7,7 @@ import 'package:livekit_client/livekit_client.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../config/theme.dart';
+import '../../../core/popup_route_observer.dart';
 import '../../../routing/app_router.dart';
 import '../data/voice_agent_repository.dart';
 
@@ -322,6 +323,15 @@ class _VoiceAgentOverlayState extends ConsumerState<VoiceAgentOverlay>
 
   @override
   Widget build(BuildContext context) {
+    // Dialogs, date pickers and sheets sit below this overlay, so step aside.
+    return ValueListenableBuilder<int>(
+      valueListenable: popupRouteObserver.openPopups,
+      builder: (context, popups, _) =>
+          popups > 0 ? const SizedBox.shrink() : _buildOverlay(context),
+    );
+  }
+
+  Widget _buildOverlay(BuildContext context) {
     final available = ref.watch(voiceAgentAvailableProvider).value ?? false;
     if (!available) return const SizedBox.shrink();
 

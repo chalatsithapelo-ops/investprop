@@ -76,7 +76,7 @@ function LedgerPage() {
   }, [user, authToken, hasHydrated]);
 
   const isManager =
-    user?.role === "ADMIN" || user?.role === "DEVELOPMENT_MANAGER" || user?.role === "PROJECT_MANAGER";
+    user?.role === "ADMIN" || user?.role === "DEVELOPMENT_MANAGER" || user?.role === "PROJECT_MANAGER" || user?.role === "COMPLIANCE_OFFICER";
 
   useEffect(() => {
     if (!authToken || !isManager) return;

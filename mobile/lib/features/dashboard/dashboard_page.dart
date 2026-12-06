@@ -12,6 +12,9 @@ import '../opportunities/presentation/opportunity_card.dart';
 import '../owner/data/owner_repository.dart';
 import '../owner/domain/sale_proposal.dart';
 import '../portfolio/data/portfolio_repository.dart';
+import '../portals/presentation/compliance_pages.dart';
+import '../portals/presentation/conveyancer_pages.dart';
+import '../portals/presentation/originator_pages.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -19,6 +22,9 @@ class DashboardPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user;
+    if (user?.isComplianceOfficer == true) return const ComplianceAuditPage();
+    if (user?.isConveyancer == true) return const ConveyancerMattersPage();
+    if (user?.isBondOriginator == true) return const OriginatorQueuePage();
     if (user?.isPropertyOwner == true) {
       return const _OwnerDashboard();
     }

@@ -16,6 +16,24 @@ export const Route = createFileRoute("/partner-portal/")({
 
 const R = (n: number) => `R${Math.round(n).toLocaleString("en-ZA")}`;
 
+const STAGE_LABEL: Record<string, string> = {
+  APPROVAL_IN_PRINCIPLE: "Approval in principle",
+  VALUATION: "Property valuation",
+  GRANT_SIGNED: "Bond grant signed",
+  LODGED: "Lodged at Deeds Office",
+  REGISTERED: "Bond registered",
+  PAID_OUT: "Funds paid out",
+};
+
+function Tile({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-gray-400">{label}</p>
+      <p className={`text-xl font-bold ${warn ? "text-rose-600" : "text-gray-900"}`}>{value}</p>
+    </div>
+  );
+}
+
 type OfferDraft = {
   bankName: string;
   approvedAmount: number;
@@ -55,14 +73,61 @@ function PartnerPortalPage() {
     ...trpc.getMyPartnerLeads.queryOptions({ authToken: authToken ?? "" }),
     enabled: !!authToken && (isConveyancer || isOriginator),
   });
+  const dashQuery = useQuery({
+    ...trpc.getOriginatorDashboard.queryOptions({ authToken: authToken ?? "" }),
+    enabled: !!authToken && isOriginator,
+  });
 
   const [openId, setOpenId] = useState<number | null>(null);
+  const [docsId, setDocsId] = useState<number | null>(null);
+  const [docsMsg, setDocsMsg] = useState("");
+  const [stageNote, setStageNote] = useState<Record<number, string>>({});
   const [offers, setOffers] = useState<OfferDraft[]>([emptyOffer()]);
   const [busy, setBusy] = useState(false);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: trpc.getOriginatorApplications.queryKey() });
     void queryClient.invalidateQueries({ queryKey: trpc.getMyPartnerLeads.queryKey() });
+    void queryClient.invalidateQueries({ queryKey: trpc.getOriginatorDashboard.queryKey() });
+  };
+
+  const requestDocs = async (id: number) => {
+    if (docsMsg.trim().length < 5) {
+      toast.error("Tell the applicant what you still need.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await trpcClient.originatorRequestDocuments.mutate({ authToken: authToken!, id, message: docsMsg.trim() });
+      toast.success("Request sent to the applicant.");
+      setDocsId(null);
+      setDocsMsg("");
+      refresh();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not send request.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setStage = async (id: number, stage: string) => {
+    if (!stage) return;
+    setBusy(true);
+    try {
+      await trpcClient.originatorUpdateStage.mutate({
+        authToken: authToken!,
+        id,
+        stage: stage as any,
+        note: stageNote[id]?.trim() || undefined,
+      });
+      toast.success("Stage updated - the applicant has been notified.");
+      setStageNote((p) => ({ ...p, [id]: "" }));
+      refresh();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not update stage.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const acknowledge = async (id: number) => {
@@ -136,6 +201,20 @@ function PartnerPortalPage() {
           </div>
         </div>
 
+        {/* Originator: dashboard */}
+        {isOriginator && dashQuery.data && (
+          <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Tile label="Applications" value={String(dashQuery.data.total)} />
+            <Tile label="Pipeline value" value={R(dashQuery.data.pipelineValue)} />
+            <Tile label="Conversion" value={`${dashQuery.data.conversionRate}%`} />
+            <Tile label="Avg. acknowledge" value={dashQuery.data.avgAcknowledgeHours == null ? "-" : `${dashQuery.data.avgAcknowledgeHours}h`} />
+            <Tile label="SLA breached (>24h)" value={String(dashQuery.data.slaBreached)} warn={dashQuery.data.slaBreached > 0} />
+            <Tile label="Awaiting documents" value={String(dashQuery.data.awaitingDocs)} />
+            <Tile label="Commission earned" value={R(dashQuery.data.commission.earned)} />
+            <Tile label="Commission outstanding" value={R(dashQuery.data.commission.outstanding)} warn={dashQuery.data.commission.outstanding > 0} />
+          </section>
+        )}
+
         {/* Originator: application queue */}
         {isOriginator && (
           <section className="mt-6">
@@ -167,10 +246,31 @@ function PartnerPortalPage() {
                           <span>Deposit {R(a.depositAmount)}</span>
                         </div>
                       </div>
-                      <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
-                        {a.status}
-                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
+                          {a.status}
+                        </span>
+                        {a.bankStage && (
+                          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                            {STAGE_LABEL[a.bankStage] ?? a.bankStage}
+                          </span>
+                        )}
+                        {a.slaBreached && (
+                          <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-700">
+                            Not acknowledged for {Math.floor(a.ageHours / 24)}d
+                          </span>
+                        )}
+                      </div>
                     </div>
+
+                    {a.docsRequestedNote && (
+                      <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        Documents requested: {a.docsRequestedNote}
+                      </p>
+                    )}
+                    {a.originatorNotes && (
+                      <pre className="mt-3 whitespace-pre-wrap rounded-md bg-gray-50 px-3 py-2 font-sans text-xs text-gray-600">{a.originatorNotes}</pre>
+                    )}
 
                     {/* Documents */}
                     {a.documents?.length > 0 && (
@@ -223,12 +323,56 @@ function PartnerPortalPage() {
                           <Plus size={14} /> Submit offers
                         </button>
                         <button
+                          onClick={() => {
+                            setDocsId(docsId === a.id ? null : a.id);
+                            setDocsMsg("");
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-300 px-3 py-1.5 text-sm font-semibold text-amber-700 hover:bg-amber-50"
+                        >
+                          <FileText size={14} /> Request documents
+                        </button>
+                        <button
                           onClick={() => decline(a.id)}
                           disabled={busy}
                           className="inline-flex items-center gap-1 rounded-lg border border-rose-300 px-3 py-1.5 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
                         >
                           <AlertTriangle size={14} /> Decline
                         </button>
+                      </div>
+                    )}
+
+                    {docsId === a.id && (
+                      <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3">
+                        <textarea
+                          value={docsMsg}
+                          onChange={(e) => setDocsMsg(e.target.value)}
+                          rows={2}
+                          placeholder="e.g. Please upload your last 3 payslips and 3 months of bank statements"
+                          className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+                        />
+                        <button onClick={() => requestDocs(a.id)} disabled={busy} className="mt-2 inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-amber-500 disabled:opacity-60">
+                          <Send size={14} /> Send request
+                        </button>
+                      </div>
+                    )}
+
+                    {["OFFERS_IN", "ACCEPTED"].includes(a.status) && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-3">
+                        <select
+                          value={a.bankStage ?? ""}
+                          disabled={busy}
+                          onChange={(e) => void setStage(a.id, e.target.value)}
+                          className="rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+                        >
+                          <option value="">Move to bank stage...</option>
+                          {Object.entries(STAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                        </select>
+                        <input
+                          value={stageNote[a.id] ?? ""}
+                          onChange={(e) => setStageNote((p) => ({ ...p, [a.id]: e.target.value }))}
+                          placeholder="Optional note (shared with the applicant)"
+                          className="min-w-[220px] flex-1 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+                        />
                       </div>
                     )}
 

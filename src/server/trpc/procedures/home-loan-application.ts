@@ -594,11 +594,22 @@ export const getOriginatorApplications = baseProcedure
       },
     });
     return {
-      applications: apps.map((a) => ({
-        ...serialiseApplication(a),
-        applicantName: a.user?.name ?? null,
-        applicantEmail: a.user?.email ?? null,
-      })),
+      applications: apps.map((a) => {
+        const ageHours = Math.floor((Date.now() - new Date(a.submittedAt).getTime()) / 3_600_000);
+        return {
+          ...serialiseApplication(a),
+          applicantName: a.user?.name ?? null,
+          applicantEmail: a.user?.email ?? null,
+          bankStage: a.bankStage,
+          bankStageAt: a.bankStageAt,
+          docsRequestedNote: a.docsRequestedNote,
+          docsRequestedAt: a.docsRequestedAt,
+          originatorNotes: a.originatorNotes,
+          ageHours,
+          // Acknowledge within 24h of hand-off.
+          slaBreached: a.status === "SUBMITTED" && !a.originatorConfirmedAt && ageHours > 24,
+        };
+      }),
     };
   });
 

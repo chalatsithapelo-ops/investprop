@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/auth/application/auth_controller.dart';
+import '../core/popup_route_observer.dart';
 import '../features/auth/presentation/forgot_password_page.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/register_page.dart';
@@ -40,6 +41,9 @@ import '../features/opportunities/presentation/financing_calculator_page.dart';
 import '../features/opportunities/domain/opportunity.dart';
 import '../features/owner/presentation/owner_portal_page.dart';
 import '../features/owner/presentation/owner_proposals_page.dart';
+import '../features/portals/presentation/compliance_pages.dart';
+import '../features/portals/presentation/conveyancer_pages.dart';
+import '../features/portals/presentation/originator_pages.dart';
 import '../features/portfolio/presentation/holding_detail_page.dart';
 import '../features/portfolio/presentation/portfolio_page.dart';
 import '../features/profile/presentation/edit_profile_page.dart';
@@ -100,6 +104,9 @@ class _InvestOrSellBranch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user;
+    if (user?.isComplianceOfficer == true) return const ComplianceFinancePage();
+    if (user?.isConveyancer == true) return const ConveyancerTrustPage();
+    if (user?.isBondOriginator == true) return const OriginatorPipelinePage();
     if (user?.isPropertyOwner == true) return const OwnerPortalPage();
     return const OpportunitiesPage();
   }
@@ -113,6 +120,9 @@ class _PortfolioOrDealsBranch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user;
+    if (user?.isComplianceOfficer == true) return const ComplianceRegistersPage();
+    if (user?.isConveyancer == true) return const ConveyancerDeadlinesPage();
+    if (user?.isBondOriginator == true) return const PartnerLeadsPage();
     if (user?.isPropertyOwner == true) return const OwnerProposalsPage();
     return const PortfolioPage();
   }
@@ -123,6 +133,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     navigatorKey: _rootKey,
+    observers: [popupRouteObserver],
     initialLocation: '/splash',
     refreshListenable: notifier,
     redirect: notifier.redirect,

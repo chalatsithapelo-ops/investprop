@@ -310,7 +310,7 @@ export const getPendingWithdrawals = baseProcedure
   .input(z.object({ authToken: z.string() }))
   .query(async ({ input }) => {
     const user = await getAuthenticatedUser(input.authToken);
-    requireRole(user, [...WITHDRAWAL_ADMIN_ROLES], "Only managers can view the withdrawal queue");
+    requireRole(user, [...WITHDRAWAL_ADMIN_ROLES, "COMPLIANCE_OFFICER"], "Only managers can view the withdrawal queue");
     const rows = await db.walletWithdrawal.findMany({
       where: { status: { in: ["REQUESTED", "APPROVED", "PROCESSING"] } },
       orderBy: { createdAt: "asc" },

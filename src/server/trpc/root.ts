@@ -223,7 +223,19 @@ import { getAllInvestmentsOverview, getPeopleDirectory } from "~/server/trpc/pro
 // Compliance Officer — FSCA audit engine + reports
 import { getComplianceAudit, generateComplianceReport, getComplianceReports, acknowledgeComplianceReport } from "~/server/trpc/procedures/compliance-officer";
 // Conveyancer — transfer / registration queue
-import { getConveyancingQueue, updateConveyancingMatter } from "~/server/trpc/procedures/conveyancing";
+import {
+  getConveyancingQueue, updateConveyancingMatter, getConveyancingMatter,
+  updateConveyancingChecklistItem, recordConveyancingTrustMovement,
+} from "~/server/trpc/procedures/conveyancing-portal";
+// Compliance finance oversight — money in / out / between, controls, sign-off
+import {
+  getComplianceFinanceOverview, getComplianceTransactionFeed, searchComplianceInvestors,
+  getComplianceInvestorTrail, signOffFinancialPeriod,
+} from "~/server/trpc/procedures/compliance-finance";
+// Bond-originator pipeline tools
+import {
+  originatorRequestDocuments, originatorUpdateStage, originatorAddNote, getOriginatorDashboard,
+} from "~/server/trpc/procedures/originator-pipeline";
 // Compliance registers — corrective actions, obligations calendar, case register
 import {
   getComplianceActions, upsertComplianceAction, deleteComplianceAction,
@@ -247,6 +259,18 @@ export const appRouter = createTRPCRouter({
   acknowledgeComplianceReport,
   getConveyancingQueue,
   updateConveyancingMatter,
+  getConveyancingMatter,
+  updateConveyancingChecklistItem,
+  recordConveyancingTrustMovement,
+  getComplianceFinanceOverview,
+  getComplianceTransactionFeed,
+  searchComplianceInvestors,
+  getComplianceInvestorTrail,
+  signOffFinancialPeriod,
+  originatorRequestDocuments,
+  originatorUpdateStage,
+  originatorAddNote,
+  getOriginatorDashboard,
   getComplianceActions,
   upsertComplianceAction,
   deleteComplianceAction,

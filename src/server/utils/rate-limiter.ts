@@ -110,10 +110,10 @@ export const RATE_LIMITS = {
     maxRequests: 10, // 10 emails per hour
   },
 
-  // File uploads — strict
+  // File uploads — owners submit many photos/documents per listing
   FILE_UPLOAD: {
     windowMs: 60 * 60 * 1000, // 1 hour
-    maxRequests: 20, // 20 uploads / hour / user
+    maxRequests: 150, // 150 uploads / hour / user
   },
   // KYC submissions — very strict (per user)
   KYC_SUBMIT: {

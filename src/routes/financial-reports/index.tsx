@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { Navbar } from "~/components/Navbar";
 
-const MANAGER_ROLES = ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"];
+const MANAGER_ROLES = ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER", "COMPLIANCE_OFFICER"];
 
 export const Route = createFileRoute("/financial-reports/")({
   component: FinancialReportsPage,
