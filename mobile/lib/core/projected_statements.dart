@@ -275,10 +275,17 @@ ProjectedStatements _buildStatements(
 String _zar(double n) => Fmt.money(n.isFinite ? n : 0);
 
 // ── FLIP — buy / renovate / sell shown in two phases. ──────────────────────
-ProjectedStatements projectFlipStatements(PropertyFlipInput f, {double? taxRate}) {
-  final salePrice = f.afterRepairValue != 0 ? f.afterRepairValue : f.estimatedValue;
+ProjectedStatements projectFlipStatements(
+  PropertyFlipInput f, {
+  double? taxRate,
+}) {
+  final salePrice = f.afterRepairValue != 0
+      ? f.afterRepairValue
+      : f.estimatedValue;
   final purchase = f.purchasePrice;
-  final reno = f.renovationBudget != 0 ? f.renovationBudget : f.estimatedRepairCosts;
+  final reno = f.renovationBudget != 0
+      ? f.renovationBudget
+      : f.estimatedRepairCosts;
   final buyCosts = f.closingCostsPurchase;
   final sellCosts = f.closingCostsSale;
   final holding = f.holdingCosts;
@@ -342,7 +349,8 @@ ProjectedStatements projectRentalStatements(
             : 0.0);
   final annualDebtService = monthlyDS * 12;
 
-  final opexBase = r.annualPropertyTax +
+  final opexBase =
+      r.annualPropertyTax +
       r.annualInsurance +
       (r.monthlyHOAFees +
               r.monthlyMaintenanceReserve +
@@ -360,8 +368,9 @@ ProjectedStatements projectRentalStatements(
     final interest = runningDebt * rate;
     double principal = 0;
     if (annualDebtService > 0 && runningDebt > 0) {
-      principal =
-          math.min(runningDebt, math.max(0, annualDebtService - interest)).toDouble();
+      principal = math
+          .min(runningDebt, math.max(0, annualDebtService - interest))
+          .toDouble();
     }
     runningDebt -= principal;
     periods.add(
@@ -386,13 +395,28 @@ ProjectedStatements projectRentalStatements(
     openingDebt: debt,
     openingContributedEquity: math.max(0, propertyCost - debt).toDouble(),
     assumptions: [
-      StatementAssumption('Property cost (incl. acquisition)', _zar(propertyCost)),
+      StatementAssumption(
+        'Property cost (incl. acquisition)',
+        _zar(propertyCost),
+      ),
       StatementAssumption('Bond / loan', _zar(debt)),
       StatementAssumption('Starting monthly rent', _zar(r.monthlyRent)),
-      StatementAssumption('Rent escalation', '${(rentEsc * 100).toStringAsFixed(1)}% p.a.'),
-      StatementAssumption('Vacancy allowance', '${r.vacancyRate.toStringAsFixed(1)}%'),
-      StatementAssumption('Cost inflation', '${(infl * 100).toStringAsFixed(1)}% p.a.'),
-      StatementAssumption('Capital growth (memo)', '${(appreciation * 100).toStringAsFixed(1)}% p.a.'),
+      StatementAssumption(
+        'Rent escalation',
+        '${(rentEsc * 100).toStringAsFixed(1)}% p.a.',
+      ),
+      StatementAssumption(
+        'Vacancy allowance',
+        '${r.vacancyRate.toStringAsFixed(1)}%',
+      ),
+      StatementAssumption(
+        'Cost inflation',
+        '${(infl * 100).toStringAsFixed(1)}% p.a.',
+      ),
+      StatementAssumption(
+        'Capital growth (memo)',
+        '${(appreciation * 100).toStringAsFixed(1)}% p.a.',
+      ),
     ],
   );
 }
@@ -495,7 +519,9 @@ ProjectedStatements projectDevelopmentStatements(
   final grossRent = d.annualGrossRent;
   final opex = d.annualOperatingExpenses;
   final annualDepreciation =
-      d.developmentType == DevelopmentType.commercialRental ? d.hardCosts / 20 : 0.0;
+      d.developmentType == DevelopmentType.commercialRental
+      ? d.hardCosts / 20
+      : 0.0;
   final stabilisedValue = d.stabilizedCapRate > 0
       ? (grossRent - opex) / (d.stabilizedCapRate / 100)
       : totalCapitalised;
@@ -531,23 +557,40 @@ List<StatementAssumption> _developmentAssumptions(
 ) {
   final base = <StatementAssumption>[
     StatementAssumption('Land cost', _zar(d.landCost)),
-    StatementAssumption('Build cost (hard + soft + contingency)',
-        _zar(d.hardCosts + d.softCosts + d.contingencyAmount)),
+    StatementAssumption(
+      'Build cost (hard + soft + contingency)',
+      _zar(d.hardCosts + d.softCosts + d.contingencyAmount),
+    ),
     StatementAssumption('Total development cost', _zar(totalCapitalised)),
     StatementAssumption('Equity', _zar(d.equityAmount)),
     StatementAssumption('Senior debt', _zar(d.seniorDebtAmount)),
-    StatementAssumption('Debt rate', '${d.debtAnnualRate.toStringAsFixed(1)}% p.a.'),
-    StatementAssumption('Programme', '${math.max(1, d.timelineMonths.round())} months'),
+    StatementAssumption(
+      'Debt rate',
+      '${d.debtAnnualRate.toStringAsFixed(1)}% p.a.',
+    ),
+    StatementAssumption(
+      'Programme',
+      '${math.max(1, d.timelineMonths.round())} months',
+    ),
   ];
   if (d.developmentType == DevelopmentType.affordableResale) {
-    base.add(StatementAssumption(
-        'Gross development value', _zar(d.grossDevelopmentValue)));
+    base.add(
+      StatementAssumption(
+        'Gross development value',
+        _zar(d.grossDevelopmentValue),
+      ),
+    );
   } else {
     base.add(
-        StatementAssumption('Stabilised annual rent', _zar(d.annualGrossRent)));
+      StatementAssumption('Stabilised annual rent', _zar(d.annualGrossRent)),
+    );
     if (d.stabilizedCapRate != 0) {
-      base.add(StatementAssumption(
-          'Exit cap rate', '${d.stabilizedCapRate.toStringAsFixed(2)}%'));
+      base.add(
+        StatementAssumption(
+          'Exit cap rate',
+          '${d.stabilizedCapRate.toStringAsFixed(2)}%',
+        ),
+      );
     }
   }
   return base;
@@ -602,11 +645,17 @@ ProjectedStatements? buildStatementsFromInputs({
 
   if (rental != null) {
     if (rental.purchasePrice <= 0 && rental.monthlyRent <= 0) return null;
-    return projectRentalStatements(rental, years: rentalYears, taxRate: taxRate);
+    return projectRentalStatements(
+      rental,
+      years: rentalYears,
+      taxRate: taxRate,
+    );
   }
 
   if (flip != null) {
-    final sale = flip.afterRepairValue != 0 ? flip.afterRepairValue : flip.estimatedValue;
+    final sale = flip.afterRepairValue != 0
+        ? flip.afterRepairValue
+        : flip.estimatedValue;
     if (flip.purchasePrice <= 0 && sale <= 0) return null;
     return projectFlipStatements(flip, taxRate: taxRate);
   }
@@ -617,5 +666,6 @@ ProjectedStatements? buildStatementsFromInputs({
 // The mobile PropertyDevelopmentInput does not carry the equity/debt split or
 // debt rate, so capital is treated as fully equity-funded (indicative) — this
 // mirrors the web engine when those fields are absent.
-double _devEquity(PropertyDevelopmentInput d) =>
-    d.totalBudget != 0 ? d.totalBudget : (d.landAcquisitionCost + d.hardCosts + d.softCosts + d.financingCosts);
+double _devEquity(PropertyDevelopmentInput d) => d.totalBudget != 0
+    ? d.totalBudget
+    : (d.landAcquisitionCost + d.hardCosts + d.softCosts + d.financingCosts);

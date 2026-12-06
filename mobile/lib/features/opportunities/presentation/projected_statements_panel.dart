@@ -35,9 +35,21 @@ class _ProjectedStatementsPanelState extends State<ProjectedStatementsPanel> {
     final periods = data.periods;
 
     final tabs = <_StatementTab>[
-      const _StatementTab('Income Statement', Icons.insert_chart_outlined, _incomeRows),
-      const _StatementTab('Cash Flow', Icons.account_balance_wallet_outlined, _cashflowRows),
-      const _StatementTab('Balance Sheet', Icons.balance_outlined, _balanceRows),
+      const _StatementTab(
+        'Income Statement',
+        Icons.insert_chart_outlined,
+        _incomeRows,
+      ),
+      const _StatementTab(
+        'Cash Flow',
+        Icons.account_balance_wallet_outlined,
+        _cashflowRows,
+      ),
+      const _StatementTab(
+        'Balance Sheet',
+        Icons.balance_outlined,
+        _balanceRows,
+      ),
     ];
     final active = tabs[_tab];
 
@@ -51,8 +63,9 @@ class _ProjectedStatementsPanelState extends State<ProjectedStatementsPanel> {
     } else {
       subtitle = 'Buy-to-let hold';
     }
-    final periodicityLabel =
-        data.periodicity == 'annual' ? 'annual periods' : 'project phases';
+    final periodicityLabel = data.periodicity == 'annual'
+        ? 'annual periods'
+        : 'project phases';
 
     return Card(
       child: Padding(
@@ -62,8 +75,11 @@ class _ProjectedStatementsPanelState extends State<ProjectedStatementsPanel> {
           children: [
             Row(
               children: [
-                const Icon(Icons.insert_chart_outlined,
-                    size: 20, color: AppColors.gold),
+                const Icon(
+                  Icons.insert_chart_outlined,
+                  size: 20,
+                  color: AppColors.gold,
+                ),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
@@ -80,7 +96,10 @@ class _ProjectedStatementsPanelState extends State<ProjectedStatementsPanel> {
             const SizedBox(height: 4),
             Text(
               '$subtitle · ZAR · $periodicityLabel · indicative projection',
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 14),
             if (periods.isEmpty)
@@ -95,7 +114,10 @@ class _ProjectedStatementsPanelState extends State<ProjectedStatementsPanel> {
                 child: const Text(
                   'Not enough financial inputs have been captured yet to '
                   'project the statements.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               )
             else ...[
@@ -205,7 +227,12 @@ const List<_StatementRow> _balanceRows = [
   _StatementRow('Cash', _gCash, indent: true),
   _StatementRow('Total assets', _gTotalAssets, bold: true, topBorder: true),
   _StatementRow('Interest-bearing debt', _gDebt, indent: true),
-  _StatementRow('Total liabilities', _gTotalLiabilities, bold: true, topBorder: true),
+  _StatementRow(
+    'Total liabilities',
+    _gTotalLiabilities,
+    bold: true,
+    topBorder: true,
+  ),
   _StatementRow('Contributed equity', _gContributed, indent: true),
   _StatementRow('Retained earnings', _gRetained, indent: true),
   _StatementRow('Total equity', _gTotalEquity, bold: true, topBorder: true),
@@ -262,21 +289,21 @@ class _StatementTable extends StatelessWidget {
     const periodWidth = 110.0;
 
     Widget headerCell(String text, {required bool isLabel}) => Container(
-          width: isLabel ? labelWidth : periodWidth,
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-          alignment: isLabel ? Alignment.centerLeft : Alignment.centerRight,
-          child: Text(
-            text.toUpperCase(),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.4,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        );
+      width: isLabel ? labelWidth : periodWidth,
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      alignment: isLabel ? Alignment.centerLeft : Alignment.centerRight,
+      child: Text(
+        text.toUpperCase(),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
 
     Widget dataRow(_StatementRow row) {
       final style = TextStyle(
@@ -366,9 +393,11 @@ class _TabChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon,
-                size: 15,
-                color: selected ? Colors.white : AppColors.textSecondary),
+            Icon(
+              icon,
+              size: 15,
+              color: selected ? Colors.white : AppColors.textSecondary,
+            ),
             const SizedBox(width: 6),
             Text(
               label,

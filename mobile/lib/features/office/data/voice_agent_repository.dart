@@ -46,7 +46,8 @@ class VoiceAgentRepository {
   /// The member's saved spoken-language preference ("en" | "zu" | "st").
   Future<String> language() async {
     final data = await _client.query('officeVoiceAgentStatus');
-    if (data is Map && data['language'] is String) return data['language'] as String;
+    if (data is Map && data['language'] is String)
+      return data['language'] as String;
     return 'en';
   }
 
@@ -62,14 +63,17 @@ class VoiceAgentRepository {
   }
 }
 
-final voiceAgentRepositoryProvider =
-    Provider.autoDispose<VoiceAgentRepository>((ref) {
-  ref.watch(authControllerProvider.select((state) => state.user?.id));
-  return VoiceAgentRepository(ref.watch(trpcClientProvider));
-});
+final voiceAgentRepositoryProvider = Provider.autoDispose<VoiceAgentRepository>(
+  (ref) {
+    ref.watch(authControllerProvider.select((state) => state.user?.id));
+    return VoiceAgentRepository(ref.watch(trpcClientProvider));
+  },
+);
 
 /// Lazily reports whether the floating voice button should be shown.
-final voiceAgentAvailableProvider = FutureProvider.autoDispose<bool>((ref) async {
+final voiceAgentAvailableProvider = FutureProvider.autoDispose<bool>((
+  ref,
+) async {
   final auth = ref.watch(authControllerProvider);
   if (auth.status != AuthStatus.authenticated) return false;
   try {

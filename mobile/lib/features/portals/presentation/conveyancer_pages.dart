@@ -111,7 +111,8 @@ class _ConveyancerMattersPageState
                   const EmptyState(
                     icon: Icons.gavel_outlined,
                     title: 'No matters here',
-                    subtitle: 'Acquisitions appear once recorded by the deal team.',
+                    subtitle:
+                        'Acquisitions appear once recorded by the deal team.',
                   ),
                 for (final r in rows) _MatterCard(matter: r),
               ],
@@ -160,7 +161,10 @@ class _MatterCard extends StatelessWidget {
           Text(
             '${asString(matter['location'])}'
             '${asString(matter['spvName']).isNotEmpty ? ' · ${asString(matter['spvName'])}' : ''}',
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
           ),
           const SizedBox(height: 8),
           LinearProgressIndicator(
@@ -223,10 +227,9 @@ class MatterDetailPage extends ConsumerWidget {
     // Use the freshest copy of the matter after trust / status updates.
     final live = queue.valueOrNull == null
         ? matter
-        : asJsonList(queue.valueOrNull!['rows']).firstWhere(
-            (r) => asInt(r['id']) == id,
-            orElse: () => matter,
-          );
+        : asJsonList(
+            queue.valueOrNull!['rows'],
+          ).firstWhere((r) => asInt(r['id']) == id, orElse: () => matter);
     final repo = ref.read(portalRepositoryProvider);
 
     Future<void> run(Future<void> Function() action) async {
@@ -249,12 +252,18 @@ class MatterDetailPage extends ConsumerWidget {
               children: [
                 KeyValueRow('Purchase price', rand(live['purchasePrice'])),
                 KeyValueRow('Transfer duty', rand(live['transferDuty'])),
-                KeyValueRow('Conveyancing fees', rand(live['conveyancingFees'])),
+                KeyValueRow(
+                  'Conveyancing fees',
+                  rand(live['conveyancingFees']),
+                ),
                 KeyValueRow(
                   'Deeds Office ref',
                   asString(live['deedsOfficeRef'], '-'),
                 ),
-                KeyValueRow('Expected transfer', dateOf(live['expectedTransferDate'])),
+                KeyValueRow(
+                  'Expected transfer',
+                  dateOf(live['expectedTransferDate']),
+                ),
                 KeyValueRow(
                   'Rates clearance valid to',
                   dateOf(live['ratesClearanceExpiry']),
@@ -290,14 +299,16 @@ class MatterDetailPage extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => _trustDialog(context, ref, id, 'RECEIVED'),
+                        onPressed: () =>
+                            _trustDialog(context, ref, id, 'RECEIVED'),
                         child: const Text('Money in'),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => _trustDialog(context, ref, id, 'DISBURSED'),
+                        onPressed: () =>
+                            _trustDialog(context, ref, id, 'DISBURSED'),
                         child: const Text('Money out'),
                       ),
                     ),
@@ -347,8 +358,9 @@ class MatterDetailPage extends ConsumerWidget {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                            onSelected: (s) =>
-                                run(() => repo.setChecklistStatus(asInt(c['id']), s)),
+                            onSelected: (s) => run(
+                              () => repo.setChecklistStatus(asInt(c['id']), s),
+                            ),
                             itemBuilder: (_) => [
                               for (final s in const [
                                 'PENDING',
@@ -356,7 +368,8 @@ class MatterDetailPage extends ConsumerWidget {
                                 'DONE',
                                 'NOT_APPLICABLE',
                               ])
-                                if (!(c['required'] == true && s == 'NOT_APPLICABLE'))
+                                if (!(c['required'] == true &&
+                                    s == 'NOT_APPLICABLE'))
                                   PopupMenuItem(
                                     value: s,
                                     child: Text(titleCase(s)),
@@ -370,7 +383,10 @@ class MatterDetailPage extends ConsumerWidget {
                     padding: EdgeInsets.only(top: 4),
                     child: Text(
                       '* Required before the matter can be registered or completed.',
-                      style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                   const SectionTitle('Activity'),
@@ -404,13 +420,17 @@ class MatterDetailPage extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(direction == 'RECEIVED' ? 'Funds received' : 'Funds disbursed'),
+        title: Text(
+          direction == 'RECEIVED' ? 'Funds received' : 'Funds disbursed',
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: amount,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(labelText: 'Amount (R)'),
             ),
             TextField(
@@ -501,7 +521,10 @@ class ConveyancerTrustPage extends ConsumerWidget {
                 StatGrid(
                   stats: [
                     PortalStat(label: 'Total held in trust', value: rand(held)),
-                    PortalStat(label: 'Matters with funds', value: '${rows.length}'),
+                    PortalStat(
+                      label: 'Matters with funds',
+                      value: '${rows.length}',
+                    ),
                   ],
                 ),
                 const SectionTitle('By matter'),
@@ -509,7 +532,8 @@ class ConveyancerTrustPage extends ConsumerWidget {
                   const EmptyState(
                     icon: Icons.account_balance_outlined,
                     title: 'No trust activity yet',
-                    subtitle: 'Record funds received on a matter to see it here.',
+                    subtitle:
+                        'Record funds received on a matter to see it here.',
                   ),
                 for (final r in rows)
                   PortalCard(
@@ -525,7 +549,9 @@ class ConveyancerTrustPage extends ConsumerWidget {
                             Expanded(
                               child: Text(
                                 asString(r['propertyTitle']),
-                                style: const TextStyle(fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                             Text(
@@ -540,7 +566,10 @@ class ConveyancerTrustPage extends ConsumerWidget {
                           ],
                         ),
                         KeyValueRow('Received', rand(r['trustFundsReceived'])),
-                        KeyValueRow('Disbursed', rand(r['trustFundsDisbursed'])),
+                        KeyValueRow(
+                          'Disbursed',
+                          rand(r['trustFundsDisbursed']),
+                        ),
                       ],
                     ),
                   ),
@@ -570,17 +599,21 @@ class ConveyancerDeadlinesPage extends ConsumerWidget {
           value: queue,
           onRetry: () => ref.invalidate(conveyancingQueueProvider),
           data: (data) {
-            final open = asJsonList(data['rows'])
-                .where((r) => asString(r['transferStatus']) != 'TRANSFER_COMPLETE')
-                .toList()
-              ..sort((a, b) {
-                final da = asDate(a['expectedTransferDate']);
-                final db = asDate(b['expectedTransferDate']);
-                if (da == null && db == null) return 0;
-                if (da == null) return 1;
-                if (db == null) return -1;
-                return da.compareTo(db);
-              });
+            final open =
+                asJsonList(data['rows'])
+                    .where(
+                      (r) =>
+                          asString(r['transferStatus']) != 'TRANSFER_COMPLETE',
+                    )
+                    .toList()
+                  ..sort((a, b) {
+                    final da = asDate(a['expectedTransferDate']);
+                    final db = asDate(b['expectedTransferDate']);
+                    if (da == null && db == null) return 0;
+                    if (da == null) return 1;
+                    if (db == null) return -1;
+                    return da.compareTo(db);
+                  });
             if (open.isEmpty) {
               return const EmptyState(
                 icon: Icons.event_available,

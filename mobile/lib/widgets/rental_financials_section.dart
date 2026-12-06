@@ -38,27 +38,27 @@ class RentalFinancialsController {
   }
 
   RentalFinancials value() => RentalFinancials(
-        isIncomeProducing: isIncomeProducing.value,
-        numberOfUnits: _i(numberOfUnits),
-        occupancyRate: _d(occupancyRate),
-        currentMonthlyRent: _d(currentMonthlyRent),
-        ratesMonthly: _d(ratesMonthly),
-        leviesMonthly: _d(leviesMonthly),
-        insuranceMonthly: _d(insuranceMonthly),
-        managementMonthly: _d(managementMonthly),
-        maintenanceMonthly: _d(maintenanceMonthly),
-        utilitiesMonthly: _d(utilitiesMonthly),
-        otherOpexMonthly: _d(otherOpexMonthly),
-        renovationBudget: _d(renovationBudget),
-        renovationMonths: _i(renovationMonths),
-        projectedMonthlyRent: _d(projectedMonthlyRent),
-        projectedOccupancyRate: _d(projectedOccupancyRate),
-        leaseTermMonths: _i(leaseTermMonths),
-        leaseEscalationPct: _d(leaseEscalationPct),
-        leaseExpiry: leaseExpiry.text.trim().isEmpty
-            ? null
-            : leaseExpiry.text.trim(),
-      );
+    isIncomeProducing: isIncomeProducing.value,
+    numberOfUnits: _i(numberOfUnits),
+    occupancyRate: _d(occupancyRate),
+    currentMonthlyRent: _d(currentMonthlyRent),
+    ratesMonthly: _d(ratesMonthly),
+    leviesMonthly: _d(leviesMonthly),
+    insuranceMonthly: _d(insuranceMonthly),
+    managementMonthly: _d(managementMonthly),
+    maintenanceMonthly: _d(maintenanceMonthly),
+    utilitiesMonthly: _d(utilitiesMonthly),
+    otherOpexMonthly: _d(otherOpexMonthly),
+    renovationBudget: _d(renovationBudget),
+    renovationMonths: _i(renovationMonths),
+    projectedMonthlyRent: _d(projectedMonthlyRent),
+    projectedOccupancyRate: _d(projectedOccupancyRate),
+    leaseTermMonths: _i(leaseTermMonths),
+    leaseEscalationPct: _d(leaseEscalationPct),
+    leaseExpiry: leaseExpiry.text.trim().isEmpty
+        ? null
+        : leaseExpiry.text.trim(),
+  );
 
   /// API payload (null when not income-producing).
   Map<String, dynamic>? toInput() => value().toInput();
@@ -125,8 +125,11 @@ class _RentalFinancialsSectionState extends State<RentalFinancialsSection> {
         children: [
           Row(
             children: [
-              const Icon(Icons.apartment_outlined,
-                  size: 20, color: AppColors.gold),
+              const Icon(
+                Icons.apartment_outlined,
+                size: 20,
+                color: AppColors.gold,
+              ),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -199,27 +202,27 @@ class _RentalFinancialsSectionState extends State<RentalFinancialsSection> {
   }
 
   Widget _heading(String t) => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 4),
-        child: Text(
-          t.toUpperCase(),
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w700,
-            fontSize: 11,
-            letterSpacing: 1,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(top: 12, bottom: 4),
+    child: Text(
+      t.toUpperCase(),
+      style: const TextStyle(
+        color: AppColors.textSecondary,
+        fontWeight: FontWeight.w700,
+        fontSize: 11,
+        letterSpacing: 1,
+      ),
+    ),
+  );
 
   Widget _num(TextEditingController c, String label) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: TextFormField(
-          controller: c,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(labelText: label),
-          onChanged: (_) => setState(() {}),
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextFormField(
+      controller: c,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(labelText: label),
+      onChanged: (_) => setState(() {}),
+    ),
+  );
 }
 
 /// Read-only presentation of computed current vs post-renovation projections.
@@ -258,28 +261,47 @@ class RentalProjectionsCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _headerRow(),
-          _row('Gross annual rent', Fmt.money(cur.grossAnnualRent),
-              Fmt.money(proj.grossAnnualRent)),
-          _row('Operating expenses', Fmt.money(cur.annualOperatingExpenses),
-              Fmt.money(proj.annualOperatingExpenses)),
+          _row(
+            'Gross annual rent',
+            Fmt.money(cur.grossAnnualRent),
+            Fmt.money(proj.grossAnnualRent),
+          ),
+          _row(
+            'Operating expenses',
+            Fmt.money(cur.annualOperatingExpenses),
+            Fmt.money(proj.annualOperatingExpenses),
+          ),
           _row('Net operating income', Fmt.money(cur.noi), Fmt.money(proj.noi)),
-          _row('Gross yield', Fmt.percent(cur.grossYield),
-              Fmt.percent(proj.grossYield)),
-          _row('Net yield', Fmt.percent(cur.netYield),
-              Fmt.percent(proj.netYield)),
+          _row(
+            'Gross yield',
+            Fmt.percent(cur.grossYield),
+            Fmt.percent(proj.grossYield),
+          ),
+          _row(
+            'Net yield',
+            Fmt.percent(cur.netYield),
+            Fmt.percent(proj.netYield),
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               _stat('Reno. budget', Fmt.money(projections.renovationBudget)),
-              _stat('Annual NOI uplift', Fmt.money(projections.noiUpliftAnnual),
-                  highlight: true),
-              _stat('Yield on cost',
-                  Fmt.percent(projections.yieldOnCostProjected)),
-              _stat('Return on reno.',
-                  Fmt.percent(projections.returnOnRenovation),
-                  highlight: true),
+              _stat(
+                'Annual NOI uplift',
+                Fmt.money(projections.noiUpliftAnnual),
+                highlight: true,
+              ),
+              _stat(
+                'Yield on cost',
+                Fmt.percent(projections.yieldOnCostProjected),
+              ),
+              _stat(
+                'Return on reno.',
+                Fmt.percent(projections.returnOnRenovation),
+                highlight: true,
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -295,70 +317,89 @@ class RentalProjectionsCard extends StatelessWidget {
   }
 
   Widget _headerRow() => const Padding(
-        padding: EdgeInsets.only(bottom: 4),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 4,
-              child: Text('Metric',
-                  style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary)),
+    padding: EdgeInsets.only(bottom: 4),
+    child: Row(
+      children: [
+        Expanded(
+          flex: 4,
+          child: Text(
+            'Metric',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary,
             ),
-            Expanded(
-              flex: 3,
-              child: Text('Current',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary)),
-            ),
-            Expanded(
-              flex: 3,
-              child: Text('Post-reno.',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary)),
-            ),
-          ],
+          ),
         ),
-      );
+        Expanded(
+          flex: 3,
+          child: Text(
+            'Current',
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 3,
+          child: Text(
+            'Post-reno.',
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _row(String label, String now, String future) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 4,
-              child: Text(label,
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary)),
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      children: [
+        Expanded(
+          flex: 4,
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
             ),
-            Expanded(
-              flex: 3,
-              child: Text(now,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary)),
-            ),
-            Expanded(
-              flex: 3,
-              child: Text(future,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF047857))),
-            ),
-          ],
+          ),
         ),
-      );
+        Expanded(
+          flex: 3,
+          child: Text(
+            now,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 3,
+          child: Text(
+            future,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF047857),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _stat(String label, String value, {bool highlight = false}) =>
       Container(

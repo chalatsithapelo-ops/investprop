@@ -21,7 +21,8 @@ class HomeShell extends ConsumerWidget {
     final isOwner = user?.isPropertyOwner == true;
 
     // Role portals reuse the same three tabs with their own labels.
-    final List<(IconData, IconData, String)> tabs = user?.isComplianceOfficer == true
+    final List<(IconData, IconData, String)> tabs =
+        user?.isComplianceOfficer == true
         ? [
             (Icons.shield_outlined, Icons.shield, 'Audit'),
             (Icons.account_balance_outlined, Icons.account_balance, 'Finance'),

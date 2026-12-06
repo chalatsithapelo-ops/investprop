@@ -304,7 +304,11 @@ double estimateFlipIncomeTax(double grossProfit, [double rate = 0.27]) {
 }
 
 /// Annualise a simple total return so deals of different durations compare.
-double calculateAnnualisedReturn(double profit, double invested, double months) {
+double calculateAnnualisedReturn(
+  double profit,
+  double invested,
+  double months,
+) {
   if (invested <= 0) return 0;
   final periodReturn = profit / invested;
   if (months <= 0) return periodReturn * 100;
@@ -369,25 +373,33 @@ double calculateAnnualIRRFromMonthly(List<double> monthlyCashFlows) {
 // ============================================================================
 
 FlipCalculations calculateFlipMetrics(PropertyFlipInput data) {
-  final totalInvestment = data.purchasePrice +
+  final totalInvestment =
+      data.purchasePrice +
       data.renovationBudget +
       data.holdingCosts +
       data.closingCostsPurchase;
 
-  final resaleValue =
-      data.afterRepairValue != 0 ? data.afterRepairValue : data.estimatedValue;
+  final resaleValue = data.afterRepairValue != 0
+      ? data.afterRepairValue
+      : data.estimatedValue;
 
   final expectedProfit = resaleValue - totalInvestment - data.closingCostsSale;
 
-  final calculatedROI =
-      totalInvestment > 0 ? (expectedProfit / totalInvestment) * 100 : 0.0;
+  final calculatedROI = totalInvestment > 0
+      ? (expectedProfit / totalInvestment) * 100
+      : 0.0;
   final displayROI = calculatedROI;
 
   final breakEvenPrice = totalInvestment + data.closingCostsSale;
 
-  final holdingMonths = data.daysToComplete > 0 ? data.daysToComplete / 30 : 0.0;
-  final annualisedROI =
-      calculateAnnualisedReturn(expectedProfit, totalInvestment, holdingMonths);
+  final holdingMonths = data.daysToComplete > 0
+      ? data.daysToComplete / 30
+      : 0.0;
+  final annualisedROI = calculateAnnualisedReturn(
+    expectedProfit,
+    totalInvestment,
+    holdingMonths,
+  );
 
   final estimatedTransferDuty = calculateTransferDuty(data.purchasePrice);
   final marginOfSafety = breakEvenPrice > 0
@@ -395,7 +407,9 @@ FlipCalculations calculateFlipMetrics(PropertyFlipInput data) {
       : 0.0;
 
   final platformFee = totalInvestment * 0.02;
-  final estimatedIncomeTax = estimateFlipIncomeTax(expectedProfit - platformFee);
+  final estimatedIncomeTax = estimateFlipIncomeTax(
+    expectedProfit - platformFee,
+  );
   final netProfitAfterFeesAndTax =
       expectedProfit - platformFee - estimatedIncomeTax;
 
@@ -437,7 +451,8 @@ double calculateMonthlyDebtService(
 RentalCalculations calculateRentalMetrics(RentalPropertyInput data) {
   final annualGrossRent = data.monthlyRent * 12;
 
-  final annualOperatingExpenses = data.annualPropertyTax +
+  final annualOperatingExpenses =
+      data.annualPropertyTax +
       data.annualInsurance +
       (data.monthlyHOAFees * 12) +
       (data.monthlyMaintenanceReserve * 12) +
@@ -448,18 +463,21 @@ RentalCalculations calculateRentalMetrics(RentalPropertyInput data) {
   final effectiveGrossIncome = annualGrossRent - vacancyLoss;
   final noi = effectiveGrossIncome - annualOperatingExpenses;
 
-  final calculatedCapRate =
-      data.purchasePrice > 0 ? (noi / data.purchasePrice) * 100 : 0.0;
+  final calculatedCapRate = data.purchasePrice > 0
+      ? (noi / data.purchasePrice) * 100
+      : 0.0;
   final displayCapRate = data.capRate != 0 ? data.capRate : calculatedCapRate;
 
   final annualDebtService = data.monthlyDebtService * 12;
   final annualCashFlow = noi - annualDebtService;
   final monthlyCashFlow = annualCashFlow / 12;
 
-  final grossYield =
-      data.purchasePrice > 0 ? (annualGrossRent / data.purchasePrice) * 100 : 0.0;
-  final netYield =
-      data.purchasePrice > 0 ? (noi / data.purchasePrice) * 100 : 0.0;
+  final grossYield = data.purchasePrice > 0
+      ? (annualGrossRent / data.purchasePrice) * 100
+      : 0.0;
+  final netYield = data.purchasePrice > 0
+      ? (noi / data.purchasePrice) * 100
+      : 0.0;
 
   final estimatedTransferDuty = calculateTransferDuty(data.purchasePrice);
   final closingCosts = data.closingCosts;
@@ -470,12 +488,14 @@ RentalCalculations calculateRentalMetrics(RentalPropertyInput data) {
   final cashInvested = data.downPaymentAmount > 0
       ? data.downPaymentAmount + acquisitionCosts
       : data.purchasePrice + acquisitionCosts;
-  final cashOnCashReturn =
-      cashInvested > 0 ? (annualCashFlow / cashInvested) * 100 : 0.0;
+  final cashOnCashReturn = cashInvested > 0
+      ? (annualCashFlow / cashInvested) * 100
+      : 0.0;
 
   final dscr = annualDebtService > 0 ? noi / annualDebtService : 0.0;
-  final grossRentMultiplier =
-      annualGrossRent > 0 ? data.purchasePrice / annualGrossRent : 0.0;
+  final grossRentMultiplier = annualGrossRent > 0
+      ? data.purchasePrice / annualGrossRent
+      : 0.0;
 
   return RentalCalculations(
     annualGrossRent: annualGrossRent,
@@ -517,7 +537,8 @@ double calculateNOI(
 DevelopmentCalculations calculateDevelopmentMetrics(
   PropertyDevelopmentInput data,
 ) {
-  final baseCosts = data.landAcquisitionCost +
+  final baseCosts =
+      data.landAcquisitionCost +
       data.hardCosts +
       data.softCosts +
       data.financingCosts;
@@ -527,10 +548,12 @@ DevelopmentCalculations calculateDevelopmentMetrics(
 
   final totalCosts = baseCosts + contingencyAmount;
 
-  final costPerUnit =
-      data.numberOfUnits > 0 ? totalCosts / data.numberOfUnits : 0.0;
-  final preSalePercentage =
-      data.numberOfUnits > 0 ? (data.preSaleUnits / data.numberOfUnits) * 100 : 0.0;
+  final costPerUnit = data.numberOfUnits > 0
+      ? totalCosts / data.numberOfUnits
+      : 0.0;
+  final preSalePercentage = data.numberOfUnits > 0
+      ? (data.preSaleUnits / data.numberOfUnits) * 100
+      : 0.0;
   final timelineMonths = data.developmentTimelineMonths;
 
   if (data.developmentType == DevelopmentType.affordableResale) {
@@ -539,9 +562,14 @@ DevelopmentCalculations calculateDevelopmentMetrics(
         : data.expectedSalePricePerUnit * data.numberOfUnits;
 
     final derivedProfit = grossDevelopmentValue - totalCosts;
-    final derivedROI = totalCosts > 0 ? (derivedProfit / totalCosts) * 100 : 0.0;
-    final annualisedROI =
-        calculateAnnualisedReturn(derivedProfit, totalCosts, timelineMonths);
+    final derivedROI = totalCosts > 0
+        ? (derivedProfit / totalCosts) * 100
+        : 0.0;
+    final annualisedROI = calculateAnnualisedReturn(
+      derivedProfit,
+      totalCosts,
+      timelineMonths,
+    );
     final profitMargin = grossDevelopmentValue > 0
         ? (derivedProfit / grossDevelopmentValue) * 100
         : 0.0;
@@ -561,12 +589,13 @@ DevelopmentCalculations calculateDevelopmentMetrics(
 
   final annualGrossRentalIncome =
       data.numberOfUnits > 0 && data.expectedMonthlyRentPerUnit > 0
-          ? data.numberOfUnits * data.expectedMonthlyRentPerUnit * 12
-          : 0.0;
+      ? data.numberOfUnits * data.expectedMonthlyRentPerUnit * 12
+      : 0.0;
   final noi = annualGrossRentalIncome - data.annualOperatingExpenses;
   final calculatedCapRate = totalCosts > 0 ? (noi / totalCosts) * 100 : 0.0;
-  final calculatedGrossYield =
-      totalCosts > 0 ? (annualGrossRentalIncome / totalCosts) * 100 : 0.0;
+  final calculatedGrossYield = totalCosts > 0
+      ? (annualGrossRentalIncome / totalCosts) * 100
+      : 0.0;
   final calculatedNetYield = totalCosts > 0 ? (noi / totalCosts) * 100 : 0.0;
   final profitMargin = annualGrossRentalIncome > 0
       ? (noi / annualGrossRentalIncome) * 100

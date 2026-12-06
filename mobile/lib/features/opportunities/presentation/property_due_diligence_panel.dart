@@ -26,8 +26,11 @@ class PropertyDueDiligencePanel extends StatelessWidget {
           children: [
             Row(
               children: const [
-                Icon(Icons.account_balance_outlined,
-                    size: 20, color: AppColors.gold),
+                Icon(
+                  Icons.account_balance_outlined,
+                  size: 20,
+                  color: AppColors.gold,
+                ),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -260,8 +263,9 @@ class _DocumentRow extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     if (doc.url.isEmpty) return;
-    final full =
-        doc.url.startsWith('http') ? doc.url : '${Env.apiBaseUrl}${doc.url}';
+    final full = doc.url.startsWith('http')
+        ? doc.url
+        : '${Env.apiBaseUrl}${doc.url}';
     final launched = await launchUrl(
       Uri.parse(full),
       mode: LaunchMode.externalApplication,
@@ -289,8 +293,11 @@ class _DocumentRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(Icons.description_outlined,
-                  size: 18, color: AppColors.gold),
+              const Icon(
+                Icons.description_outlined,
+                size: 18,
+                color: AppColors.gold,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -302,8 +309,11 @@ class _DocumentRow extends StatelessWidget {
                   ),
                 ),
               ),
-              const Icon(Icons.open_in_new,
-                  size: 15, color: AppColors.textSecondary),
+              const Icon(
+                Icons.open_in_new,
+                size: 15,
+                color: AppColors.textSecondary,
+              ),
             ],
           ),
         ),

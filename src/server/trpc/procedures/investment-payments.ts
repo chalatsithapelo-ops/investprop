@@ -8,6 +8,7 @@ import { createAuditLog } from "./audit-log";
 import { env } from "~/server/env";
 import { issueCertificate, ensureShareHoldingForContribution } from "./share-certificates";
 import { getFeeConfig, recordPlatformFee } from "~/server/fees/platform-fees";
+import { postContributionToLedger } from "~/server/accounting/auto-post";
 
 // ═══════════════════════════════════════════════════════════════
 //  Investment Payment Flow
@@ -118,6 +119,12 @@ async function confirmPaymentAndUpdateFunding(
   }
 
   // Use sub-type funding goal for the FUNDED check
+  try {
+    await postContributionToLedger(contribution.id, reviewedBy ?? undefined);
+  } catch (err) {
+    console.error("[ledger] contribution auto-post failed:", err);
+  }
+
   const propertyWithSubTypes = await db.property.findUnique({
     where: { id: contribution.propertyId },
     include: {

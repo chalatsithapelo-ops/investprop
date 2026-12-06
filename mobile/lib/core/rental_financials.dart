@@ -158,7 +158,8 @@ RentalProjections computeRentalProjections(
   RentalFinancials f,
   double baseValue,
 ) {
-  final monthlyOpex = (f.ratesMonthly ?? 0) +
+  final monthlyOpex =
+      (f.ratesMonthly ?? 0) +
       (f.leviesMonthly ?? 0) +
       (f.insuranceMonthly ?? 0) +
       (f.managementMonthly ?? 0) +
@@ -167,7 +168,11 @@ RentalProjections computeRentalProjections(
       (f.otherOpexMonthly ?? 0);
   final annualOpex = monthlyOpex * 12;
 
-  RentalScenario scenario(double monthlyRent, double occupancyRate, double value) {
+  RentalScenario scenario(
+    double monthlyRent,
+    double occupancyRate,
+    double value,
+  ) {
     final grossAnnualRent = (monthlyRent < 0 ? 0 : monthlyRent) * 12;
     final occ = occupancyRate > 0
         ? (occupancyRate > 100 ? 100 : occupancyRate)
@@ -191,7 +196,11 @@ RentalProjections computeRentalProjections(
   final reno = (f.renovationBudget ?? 0) < 0 ? 0.0 : (f.renovationBudget ?? 0);
   final stabilisedValue = base + reno;
 
-  final current = scenario(f.currentMonthlyRent ?? 0, f.occupancyRate ?? 0, base);
+  final current = scenario(
+    f.currentMonthlyRent ?? 0,
+    f.occupancyRate ?? 0,
+    base,
+  );
   final projected = scenario(
     f.projectedMonthlyRent ?? f.currentMonthlyRent ?? 0,
     f.projectedOccupancyRate ?? f.occupancyRate ?? 0,
@@ -199,8 +208,9 @@ RentalProjections computeRentalProjections(
   );
 
   final noiUpliftAnnual = projected.noi - current.noi;
-  final yieldOnCostProjected =
-      stabilisedValue > 0 ? (projected.noi / stabilisedValue) * 100 : 0.0;
+  final yieldOnCostProjected = stabilisedValue > 0
+      ? (projected.noi / stabilisedValue) * 100
+      : 0.0;
   final returnOnRenovation = reno > 0 ? (noiUpliftAnnual / reno) * 100 : 0.0;
 
   return RentalProjections(

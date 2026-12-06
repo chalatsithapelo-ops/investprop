@@ -246,6 +246,7 @@ import {
   traceMoney, getMyMoneyReferences, submitComplaint, getMyComplaints, replyToComplaint,
   getComplianceCaseDetail, addComplianceCaseEvent,
 } from "~/server/trpc/procedures/money-trace";
+import { postMissingLedgerEntries, getUnpostedLedgerMoney } from "~/server/trpc/procedures/ledger-backfill";
 export const appRouter = createTRPCRouter({
   officeOverview, officeConversations, officeConversation, officeChat,
   officeTasks, officePrepareTask, officeApproveTask, officeCancelTask,
@@ -291,6 +292,8 @@ export const appRouter = createTRPCRouter({
   replyToComplaint,
   getComplianceCaseDetail,
   addComplianceCaseEvent,
+  postMissingLedgerEntries,
+  getUnpostedLedgerMoney,
   register,
   login,
   logout,

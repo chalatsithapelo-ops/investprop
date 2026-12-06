@@ -72,7 +72,11 @@ class DevelopmentDueDiligence {
 /// SPV certificate, sale agreement, title deed, etc.). Mirrors the web app's
 /// "Supporting Documents" list.
 class DdDocument {
-  DdDocument({required this.label, required this.url, required this.uploadedAt});
+  DdDocument({
+    required this.label,
+    required this.url,
+    required this.uploadedAt,
+  });
 
   final String label;
   final String url;

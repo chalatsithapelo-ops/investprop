@@ -5,7 +5,8 @@ import '../../../core/providers.dart';
 
 typedef Json = Map<String, dynamic>;
 
-Json _asMap(dynamic v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+Json _asMap(dynamic v) =>
+    v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
 List<Json> asJsonList(dynamic v) =>
     v is List ? v.map(_asMap).toList() : const <Json>[];
@@ -61,20 +62,18 @@ class PortalRepository {
 
   Future<Json> actions() => _q('getComplianceActions', {'status': 'ALL'});
 
-  Future<void> setActionStatus(Json action, String status) => _m(
-    'upsertComplianceAction',
-    {
-      'id': action['id'],
-      'title': action['title'],
-      'area': action['area'],
-      'severity': action['severity'],
-      'status': status,
-      if (action['sourceRef'] != null) 'sourceRef': action['sourceRef'],
-      if (action['owner'] != null) 'owner': action['owner'],
-      if (action['dueDate'] != null) 'dueDate': action['dueDate'],
-      if (action['note'] != null) 'note': action['note'],
-    },
-  );
+  Future<void> setActionStatus(Json action, String status) =>
+      _m('upsertComplianceAction', {
+        'id': action['id'],
+        'title': action['title'],
+        'area': action['area'],
+        'severity': action['severity'],
+        'status': status,
+        if (action['sourceRef'] != null) 'sourceRef': action['sourceRef'],
+        if (action['owner'] != null) 'owner': action['owner'],
+        if (action['dueDate'] != null) 'dueDate': action['dueDate'],
+        if (action['note'] != null) 'note': action['note'],
+      });
 
   Future<void> raiseAction({
     required String title,
@@ -153,11 +152,10 @@ class PortalRepository {
   Future<Json> conveyancingMatter(int id) =>
       _q('getConveyancingMatter', {'acquisitionId': id});
 
-  Future<void> setChecklistStatus(int itemId, String status) =>
-      _m('updateConveyancingChecklistItem', {
-        'itemId': itemId,
-        'status': status,
-      });
+  Future<void> setChecklistStatus(int itemId, String status) => _m(
+    'updateConveyancingChecklistItem',
+    {'itemId': itemId, 'status': status},
+  );
 
   Future<Json> recordTrust({
     required int acquisitionId,
@@ -175,11 +173,10 @@ class PortalRepository {
     }),
   );
 
-  Future<void> setMatterStatus(int acquisitionId, String status) =>
-      _m('updateConveyancingMatter', {
-        'acquisitionId': acquisitionId,
-        'transferStatus': status,
-      });
+  Future<void> setMatterStatus(int acquisitionId, String status) => _m(
+    'updateConveyancingMatter',
+    {'acquisitionId': acquisitionId, 'transferStatus': status},
+  );
 
   // ── Bond originator ──
   Future<Json> originatorApplications() => _q('getOriginatorApplications');

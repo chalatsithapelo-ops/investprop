@@ -6,6 +6,7 @@ import { getAuthenticatedUser, requireRole } from "~/server/trpc/auth-helpers";
 import { createAuditLog } from "~/server/trpc/procedures/audit-log";
 import { createNotification } from "~/server/trpc/procedures/notifications";
 import { getFeeConfig } from "~/server/fees/platform-fees";
+import { findUnpostedMoney } from "~/server/accounting/auto-post";
 
 // Independent financial oversight for the compliance officer (Refuge Financial
 // Services): every rand in, out and held in between, with control exceptions
@@ -608,6 +609,28 @@ async function computeFinanceControls(start: Date, end: Date) {
       detail: "Unresolved complaints must be escalated and may be referred by the client to the FAIS Ombud.",
       regulation: "TCF Outcome 6 / FAIS General Code",
       samples: flagged.slice(0, 5).map((c) => ({ caseId: c.id, title: c.title, raisedAt: c.raisedAt, acknowledged: !!c.acknowledgedAt })),
+    });
+  }
+
+  // ── C20: money events must be reflected in the general ledger ──
+  const unposted = await findUnpostedMoney();
+  const unpostedAmount = round2(
+    unposted.contributions.reduce((s, c) => s + c.contributionAmount, 0) + unposted.distributions.reduce((s, d) => s + d.netAmount, 0),
+  );
+  if (unposted.contributions.length + unposted.distributions.length > 0) {
+    exceptions.push({
+      code: "GL_UNPOSTED",
+      area: "General ledger",
+      severity: "MATERIAL",
+      title: "Paid contributions or executed distributions with no general-ledger entry",
+      count: unposted.contributions.length + unposted.distributions.length,
+      amount: unpostedAmount,
+      detail: "The GL is out of step with the investor and payout sub-ledgers. A finance manager can post the missing entries in one step; properties with hand-posted entries are left for the accountant.",
+      regulation: "Companies Act s28 / IFRS",
+      samples: [
+        ...unposted.contributions.slice(0, 3).map((c) => ({ contributionId: c.id, propertyId: c.propertyId, amount: round2(c.contributionAmount) })),
+        ...unposted.distributions.slice(0, 2).map((d) => ({ distributionId: d.id, propertyId: d.propertyId, amount: round2(d.netAmount) })),
+      ],
     });
   }
 

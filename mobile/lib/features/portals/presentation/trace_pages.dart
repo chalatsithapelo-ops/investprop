@@ -35,9 +35,7 @@ class TraceChainsView extends StatelessWidget {
         ),
       );
     }
-    return Column(
-      children: [for (final c in chains) _ChainCard(chain: c)],
-    );
+    return Column(children: [for (final c in chains) _ChainCard(chain: c)]);
   }
 }
 
@@ -139,7 +137,8 @@ class _ChainCard extends StatelessWidget {
     final meta = [
       asString(n['actor']),
       _dt(n['date']),
-      if (asString(n['reference']).isNotEmpty) 'Ref ${asString(n['reference'])}',
+      if (asString(n['reference']).isNotEmpty)
+        'Ref ${asString(n['reference'])}',
     ].where((s) => s.isNotEmpty).join(' \u00b7 ');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -285,7 +284,10 @@ class _MoneyTracePageState extends ConsumerState<MoneyTracePage> {
                 );
               }
               if (snap.hasError) {
-                return ErrorRetry(message: errorText(snap.error!), onRetry: _run);
+                return ErrorRetry(
+                  message: errorText(snap.error!),
+                  onRetry: _run,
+                );
               }
               return TraceChainsView(
                 chains: asJsonList(snap.data!['chains']),
@@ -327,7 +329,9 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
 
   void _load() {
     setState(
-      () => _detail = ref.read(portalRepositoryProvider).caseDetail(widget.caseId),
+      () => _detail = ref
+          .read(portalRepositoryProvider)
+          .caseDetail(widget.caseId),
     );
   }
 
@@ -355,12 +359,16 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
           controller: c,
           maxLines: 4,
           decoration: const InputDecoration(
-            hintText: 'What was found, any refund or correction, evidence reference',
+            hintText:
+                'What was found, any refund or correction, evidence reference',
             border: OutlineInputBorder(),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, c.text.trim()),
             child: const Text('Resolve'),
@@ -371,13 +379,22 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
     c.dispose();
     if (text == null) return;
     if (text.length < 10) {
-      if (mounted) portalSnack(context, 'Describe the outcome (10+ characters).', error: true);
+      if (mounted)
+        portalSnack(
+          context,
+          'Describe the outcome (10+ characters).',
+          error: true,
+        );
       return;
     }
     await _run(
       () => ref
           .read(portalRepositoryProvider)
-          .addCaseEvent(caseId: widget.caseId, kind: 'RESOLUTION', message: text),
+          .addCaseEvent(
+            caseId: widget.caseId,
+            kind: 'RESOLUTION',
+            message: text,
+          ),
       'Case resolved.',
     );
   }
@@ -396,12 +413,24 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
               DropdownButtonFormField<String>(
                 value: type,
                 items: const [
-                  DropdownMenuItem(value: 'CONTRIBUTION', child: Text('Investment (C)')),
-                  DropdownMenuItem(value: 'WALLET_TXN', child: Text('Wallet txn (W)')),
-                  DropdownMenuItem(value: 'WITHDRAWAL', child: Text('Withdrawal (WD)')),
+                  DropdownMenuItem(
+                    value: 'CONTRIBUTION',
+                    child: Text('Investment (C)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'WALLET_TXN',
+                    child: Text('Wallet txn (W)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'WITHDRAWAL',
+                    child: Text('Withdrawal (WD)'),
+                  ),
                   DropdownMenuItem(value: 'PAYOUT', child: Text('Payout (P)')),
                   DropdownMenuItem(value: 'TRADE', child: Text('Trade (T)')),
-                  DropdownMenuItem(value: 'SUBSCRIPTION', child: Text('Subscription (S)')),
+                  DropdownMenuItem(
+                    value: 'SUBSCRIPTION',
+                    child: Text('Subscription (S)'),
+                  ),
                 ],
                 onChanged: (v) => setS(() => type = v ?? type),
               ),
@@ -417,8 +446,14 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Link')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Link'),
+            ),
           ],
         ),
       ),
@@ -427,11 +462,13 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
     idCtl.dispose();
     if (ok != true || id == null) return;
     await _run(
-      () => ref.read(portalRepositoryProvider).addCaseEvent(
-        caseId: widget.caseId,
-        kind: 'LINK',
-        linkRef: {'type': type, 'id': id},
-      ),
+      () => ref
+          .read(portalRepositoryProvider)
+          .addCaseEvent(
+            caseId: widget.caseId,
+            kind: 'LINK',
+            linkRef: {'type': type, 'id': id},
+          ),
       'Record linked.',
     );
   }
@@ -452,7 +489,10 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
               );
             }
             if (snap.hasError) {
-              return ErrorRetry(message: errorText(snap.error!), onRetry: _load);
+              return ErrorRetry(
+                message: errorText(snap.error!),
+                onRetry: _load,
+              );
             }
             final d = snap.data!;
             final c = Map<String, dynamic>.from(d['case'] ?? {});
@@ -471,7 +511,10 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
               children: [
                 Text(
                   asString(c['title']),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -488,7 +531,10 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
                           : AppColors.success,
                     ),
                     if (c['amountDisputed'] != null)
-                      Pill('Disputed ${rand(c['amountDisputed'])}', color: AppColors.danger),
+                      Pill(
+                        'Disputed ${rand(c['amountDisputed'])}',
+                        color: AppColors.danger,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -496,7 +542,10 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
                   Text(
                     'Complainant: ${asString(investor['name'])} (${asString(investor['investorCode'], '-')}) \u00b7 ${asString(investor['email'])}'
                     '${investor['ficaVerified'] == true ? '' : ' \u00b7 not FICA verified'}',
-                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 const SizedBox(height: 8),
                 PortalCard(child: Text(asString(c['description']))),
@@ -583,16 +632,22 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
                             : () {
                                 final m = _note.text.trim();
                                 if (m.length < 2) {
-                                  portalSnack(context, 'Write a note first.', error: true);
+                                  portalSnack(
+                                    context,
+                                    'Write a note first.',
+                                    error: true,
+                                  );
                                   return;
                                 }
                                 _run(() async {
-                                  await ref.read(portalRepositoryProvider).addCaseEvent(
-                                    caseId: widget.caseId,
-                                    kind: 'NOTE',
-                                    message: m,
-                                    visibleToInvestor: _visible,
-                                  );
+                                  await ref
+                                      .read(portalRepositoryProvider)
+                                      .addCaseEvent(
+                                        caseId: widget.caseId,
+                                        kind: 'NOTE',
+                                        message: m,
+                                        visibleToInvestor: _visible,
+                                      );
                                   _note.clear();
                                 }, 'Note added.');
                               },
@@ -603,11 +658,13 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
                           onPressed: _busy
                               ? null
                               : () => _run(
-                                  () => ref.read(portalRepositoryProvider).addCaseEvent(
-                                    caseId: widget.caseId,
-                                    kind: 'ACKNOWLEDGED',
-                                    message: _note.text.trim(),
-                                  ),
+                                  () => ref
+                                      .read(portalRepositoryProvider)
+                                      .addCaseEvent(
+                                        caseId: widget.caseId,
+                                        kind: 'ACKNOWLEDGED',
+                                        message: _note.text.trim(),
+                                      ),
                                   'Complaint acknowledged.',
                                 ),
                           child: const Text('Acknowledge'),
@@ -617,12 +674,14 @@ class _CaseFilePageState extends ConsumerState<CaseFilePage> {
                           onPressed: _busy
                               ? null
                               : () => _run(
-                                  () => ref.read(portalRepositoryProvider).addCaseEvent(
-                                    caseId: widget.caseId,
-                                    kind: 'STATUS',
-                                    status: 'INVESTIGATING',
-                                    message: 'Investigation started.',
-                                  ),
+                                  () => ref
+                                      .read(portalRepositoryProvider)
+                                      .addCaseEvent(
+                                        caseId: widget.caseId,
+                                        kind: 'STATUS',
+                                        status: 'INVESTIGATING',
+                                        message: 'Investigation started.',
+                                      ),
                                   'Status updated.',
                                 ),
                           child: const Text('Start investigation'),
@@ -716,7 +775,11 @@ class _ComplaintsPageState extends ConsumerState<ComplaintsPage> {
                           ),
                           onChanged: (on) {
                             final k = '${i['type']}:${i['id']}';
-                            setS(() => on == true ? _picked.add(k) : _picked.remove(k));
+                            setS(
+                              () => on == true
+                                  ? _picked.add(k)
+                                  : _picked.remove(k),
+                            );
                             setState(() {});
                           },
                         ),
@@ -756,24 +819,30 @@ class _ComplaintsPageState extends ConsumerState<ComplaintsPage> {
             (i) => {
               'type': i['type'],
               'id': asInt(i['id']),
-              if (asString(i['reference']).isNotEmpty) 'reference': asString(i['reference']),
+              if (asString(i['reference']).isNotEmpty)
+                'reference': asString(i['reference']),
             },
           )
           .toList();
-      await ref.read(portalRepositoryProvider).submitComplaint(
-        title: _title.text.trim(),
-        description: _desc.text.trim(),
-        category: _category,
-        amountDisputed: double.tryParse(_amount.text.trim()),
-        relatedRefs: refs,
-      );
+      await ref
+          .read(portalRepositoryProvider)
+          .submitComplaint(
+            title: _title.text.trim(),
+            description: _desc.text.trim(),
+            category: _category,
+            amountDisputed: double.tryParse(_amount.text.trim()),
+            relatedRefs: refs,
+          );
       _title.clear();
       _desc.clear();
       _amount.clear();
       _picked.clear();
       ref.invalidate(myComplaintsProvider);
       if (mounted) {
-        portalSnack(context, 'Complaint lodged. We will acknowledge it within 5 days.');
+        portalSnack(
+          context,
+          'Complaint lodged. We will acknowledge it within 5 days.',
+        );
       }
     } catch (e) {
       if (mounted) portalSnack(context, errorText(e), error: true);
@@ -794,7 +863,10 @@ class _ComplaintsPageState extends ConsumerState<ComplaintsPage> {
           decoration: const InputDecoration(border: OutlineInputBorder()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, c.text.trim()),
             child: const Text('Send'),
@@ -857,7 +929,9 @@ class _ComplaintsPageState extends ConsumerState<ComplaintsPage> {
               const SizedBox(height: 10),
               TextField(
                 controller: _amount,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Amount in dispute (R, optional)',
                   border: OutlineInputBorder(),
@@ -909,11 +983,7 @@ class _ComplaintsPageState extends ConsumerState<ComplaintsPage> {
                 subtitle: 'Anything you lodge will be tracked here.',
               );
             }
-            return Column(
-              children: [
-                for (final c in rows) _complaintCard(c),
-              ],
-            );
+            return Column(children: [for (final c in rows) _complaintCard(c)]);
           },
         ),
       ],
@@ -947,7 +1017,10 @@ class _ComplaintsPageState extends ConsumerState<ComplaintsPage> {
             'Lodged ${_dt(c['raisedAt'])}'
             '${c['amountDisputed'] != null ? ' \u00b7 ${rand(c['amountDisputed'])} in dispute' : ''}'
             '${c['acknowledgedAt'] != null ? ' \u00b7 acknowledged ${_dt(c['acknowledgedAt'])}' : ' \u00b7 awaiting acknowledgement'}',
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
           ),
           if (asString(c['resolution']).isNotEmpty) ...[
             const SizedBox(height: 6),
@@ -961,7 +1034,11 @@ class _ComplaintsPageState extends ConsumerState<ComplaintsPage> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                '${_dt(e['date'])} \u00b7 ${asString(e['kind']) == 'INVESTOR_REPLY' ? 'You' : asString(e['kind']) == 'SUBMITTED' ? 'Lodged' : 'Compliance'}: ${asString(e['message'])}',
+                '${_dt(e['date'])} \u00b7 ${asString(e['kind']) == 'INVESTOR_REPLY'
+                    ? 'You'
+                    : asString(e['kind']) == 'SUBMITTED'
+                    ? 'Lodged'
+                    : 'Compliance'}: ${asString(e['message'])}',
                 style: const TextStyle(fontSize: 12),
               ),
             ),

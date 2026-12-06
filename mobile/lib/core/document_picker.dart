@@ -37,7 +37,16 @@ class DocumentTooLargeException implements Exception {
 Future<PickedDocument?> pickDocumentFile() async {
   final result = await FilePicker.platform.pickFiles(
     type: FileType.custom,
-    allowedExtensions: const ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'jpg', 'jpeg', 'png'],
+    allowedExtensions: const [
+      'pdf',
+      'doc',
+      'docx',
+      'xls',
+      'xlsx',
+      'jpg',
+      'jpeg',
+      'png',
+    ],
     withData: true,
   );
   final file = result?.files.single;

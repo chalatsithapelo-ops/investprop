@@ -47,7 +47,9 @@ class OpportunitiesRepository {
   /// Type-agnostic due-diligence pack (professional team, approvals, supporting
   /// documents) for flip & rental opportunities. Returns null when nothing has
   /// been captured yet (the server returns null).
-  Future<PropertyDueDiligence?> fetchPropertyDueDiligence(int propertyId) async {
+  Future<PropertyDueDiligence?> fetchPropertyDueDiligence(
+    int propertyId,
+  ) async {
     final data = await _client.query(
       'getPropertyDueDiligence',
       input: {'propertyId': propertyId},

@@ -55,6 +55,7 @@ export const CHART_OF_ACCOUNTS: readonly ChartAccount[] = [
   { code: "2100", name: "Retention Payable", type: "LIABILITY", normalBalance: "CREDIT" },
   { code: "2150", name: "Defects / Warranty Provision", type: "LIABILITY", normalBalance: "CREDIT" },
   { code: "2200", name: "VAT Output (payable)", type: "LIABILITY", normalBalance: "CREDIT" },
+  { code: "2300", name: "Withholding Tax Payable (SARS)", type: "LIABILITY", normalBalance: "CREDIT" },
   { code: "2400", name: "Senior Debt", type: "LIABILITY", normalBalance: "CREDIT" },
   { code: "2410", name: "Interest Payable", type: "LIABILITY", normalBalance: "CREDIT" },
   { code: "2500", name: "Deferred Tax Liability", type: "LIABILITY", normalBalance: "CREDIT" },
@@ -70,6 +71,7 @@ export const CHART_OF_ACCOUNTS: readonly ChartAccount[] = [
   { code: "5100", name: "Inventory Impairment (NRV)", type: "EXPENSE", normalBalance: "DEBIT" },
   { code: "5200", name: "Finance Costs", type: "EXPENSE", normalBalance: "DEBIT" },
   { code: "5300", name: "Income Tax Expense", type: "EXPENSE", normalBalance: "DEBIT" },
+  { code: "5400", name: "Platform Management Fees", type: "EXPENSE", normalBalance: "DEBIT" },
 ] as const;
 
 const ACCOUNT_BY_CODE = new Map(CHART_OF_ACCOUNTS.map((a) => [a.code, a]));

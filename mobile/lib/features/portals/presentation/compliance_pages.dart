@@ -64,7 +64,8 @@ class ComplianceAuditPage extends ConsumerWidget {
                     ),
                     PortalStat(
                       label: 'Passed',
-                      value: '${asInt(counts['passed'])}/${asInt(counts['total'])}',
+                      value:
+                          '${asInt(counts['passed'])}/${asInt(counts['total'])}',
                       color: AppColors.success,
                     ),
                     PortalStat(
@@ -122,12 +123,18 @@ class _FindingCard extends ConsumerWidget {
           const SizedBox(height: 6),
           Text(
             asString(finding['note']),
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             '${asString(finding['area'])} · ${asString(finding['regulation'])}',
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+            ),
           ),
           if (!pass)
             Align(
@@ -148,7 +155,10 @@ class _FindingCard extends ConsumerWidget {
                         );
                     ref.invalidate(complianceActionsProvider);
                     if (context.mounted) {
-                      portalSnack(context, 'Action raised. See the Registers tab.');
+                      portalSnack(
+                        context,
+                        'Action raised. See the Registers tab.',
+                      );
                     }
                   } catch (e) {
                     if (context.mounted) {
@@ -476,10 +486,15 @@ class _ComplianceFinancePageState extends ConsumerState<ComplianceFinancePage> {
               );
             }
             if (snap.hasError) {
-              return ErrorRetry(message: errorText(snap.error!), onRetry: _load);
+              return ErrorRetry(
+                message: errorText(snap.error!),
+                onRetry: _load,
+              );
             }
             final rows = asJsonList(snap.data!['rows']);
-            final totals = Map<String, dynamic>.from(snap.data!['totals'] ?? {});
+            final totals = Map<String, dynamic>.from(
+              snap.data!['totals'] ?? {},
+            );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -549,12 +564,18 @@ class _ExceptionCard extends ConsumerWidget {
           const SizedBox(height: 6),
           Text(
             asString(exception['detail']),
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             '${asInt(exception['count'])} item(s) · ${rand(exception['amount'])} · ${asString(exception['regulation'])}',
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+            ),
           ),
         ],
       ),
@@ -654,7 +675,9 @@ class _TxnTile extends StatelessWidget {
         : dir == 'OUT'
         ? AppColors.danger
         : AppColors.textSecondary;
-    final party = row['party'] is Map ? Map<String, dynamic>.from(row['party']) : null;
+    final party = row['party'] is Map
+        ? Map<String, dynamic>.from(row['party'])
+        : null;
     final flagged = row['flagged'] == true;
     return PortalCard(
       onTap: () => Navigator.of(context).push(
@@ -800,10 +823,9 @@ class _SignOffSheetState extends State<_SignOffSheet> {
                     );
                     return;
                   }
-                  Navigator.of(context).pop({
-                    'opinion': _opinion,
-                    'notes': _notes.text.trim(),
-                  });
+                  Navigator.of(
+                    context,
+                  ).pop({'opinion': _opinion, 'notes': _notes.text.trim()});
                 },
                 child: const Text('Issue opinion'),
               ),
@@ -960,7 +982,8 @@ class _ComplianceRegistersPageState
           return const EmptyState(
             icon: Icons.event_available,
             title: 'No obligations loaded',
-            subtitle: 'Load the default regulatory calendar from the web portal.',
+            subtitle:
+                'Load the default regulatory calendar from the web portal.',
           );
         }
         return Column(
@@ -1006,7 +1029,10 @@ class _ComplianceRegistersPageState
                               .completeObligation(asInt(o['id']));
                           ref.invalidate(complianceObligationsProvider);
                           if (mounted) {
-                            portalSnack(context, 'Completed - next due date rolled forward.');
+                            portalSnack(
+                              context,
+                              'Completed - next due date rolled forward.',
+                            );
                           }
                         } catch (e) {
                           if (mounted) {
@@ -1035,7 +1061,8 @@ class _ComplianceRegistersPageState
           return const EmptyState(
             icon: Icons.fact_check_outlined,
             title: 'Register is empty',
-            subtitle: 'Complaints, breaches, data incidents and STRs appear here.',
+            subtitle:
+                'Complaints, breaches, data incidents and STRs appear here.',
           );
         }
         return Column(

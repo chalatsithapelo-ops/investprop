@@ -4,6 +4,10 @@ import { baseProcedure } from "~/server/trpc/main";
 import { getAuthenticatedUser, requireRole } from "~/server/trpc/auth-helpers";
 import { TRPCError } from "@trpc/server";
 import { createNotification } from "./notifications";
+import { createAuditLog } from "./audit-log";
+import { creditWallet } from "~/server/wallet/wallet";
+import { randsToCents } from "~/wallet-calculations";
+import { postCoolingOffRefundToLedger } from "~/server/accounting/auto-post";
 
 // ─── Create Share Class for a Property ─────────────────────────
 
@@ -943,7 +947,7 @@ export const requestCoolingOffWithdrawal = baseProcedure
       });
 
       // Create ledger entry for the withdrawal
-      await tx.shareLedgerEntry.create({
+      const withdrawalLedger = await tx.shareLedgerEntry.create({
         data: {
           propertyId: holding.propertyId,
           shareClassId: holding.shareClassId,
@@ -960,6 +964,15 @@ export const requestCoolingOffWithdrawal = baseProcedure
       // Delete the holding
       await tx.shareHolding.delete({ where: { id: holding.id } });
 
+      // The refund goes to the investor's wallet so it is traceable and withdrawable through the reviewed flow.
+      await creditWallet(tx, {
+        userId: user.id,
+        amountCents: randsToCents(refundAmount),
+        type: "REFUND",
+        reference: `cooloff-${withdrawalLedger.id}`,
+        description: `Cooling-off refund for ${holding.sharesOwned} shares`,
+      });
+
       // Reduce the property's funding raised (if funding campaign exists)
       await tx.property.update({
         where: { id: holding.propertyId },
@@ -974,8 +987,26 @@ export const requestCoolingOffWithdrawal = baseProcedure
         refundAmount,
         sharesReturned: holding.sharesOwned,
         propertyId: holding.propertyId,
+        ledgerEntryId: withdrawalLedger.id as number,
       };
     });
+
+    await createAuditLog(user.id, "COOLING_OFF_WITHDRAWAL", "ShareHolding", input.shareHoldingId, {
+      propertyId: result.propertyId,
+      shares: result.sharesReturned,
+      refundAmount: result.refundAmount,
+      walletReference: `cooloff-${result.ledgerEntryId}`,
+    });
+    try {
+      await postCoolingOffRefundToLedger({
+        propertyId: result.propertyId,
+        investorId: user.id,
+        amount: result.refundAmount,
+        ledgerEntryId: result.ledgerEntryId,
+      });
+    } catch (err) {
+      console.error("[ledger] cooling-off auto-post failed:", err);
+    }
 
     // Notify managers about cooling-off withdrawal
     const coolingProperty = await db.property.findUnique({
@@ -999,7 +1030,7 @@ export const requestCoolingOffWithdrawal = baseProcedure
 
     return {
       success: true,
-      message: `Cooling-off withdrawal processed. ${result.sharesReturned} shares returned. Refund of R${result.refundAmount.toLocaleString("en-ZA")} will be processed within 7 business days.`,
+      message: `Cooling-off withdrawal processed. ${result.sharesReturned} shares returned. A refund of R${result.refundAmount.toLocaleString("en-ZA")} has been credited to your wallet.`,
       ...result,
     };
   });

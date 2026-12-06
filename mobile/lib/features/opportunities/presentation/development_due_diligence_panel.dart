@@ -553,7 +553,9 @@ class _DocumentRow extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     if (doc.url.isEmpty) return;
-    final full = doc.url.startsWith('http') ? doc.url : '${Env.apiBaseUrl}${doc.url}';
+    final full = doc.url.startsWith('http')
+        ? doc.url
+        : '${Env.apiBaseUrl}${doc.url}';
     final launched = await launchUrl(
       Uri.parse(full),
       mode: LaunchMode.externalApplication,
@@ -609,4 +611,3 @@ class _DocumentRow extends StatelessWidget {
     );
   }
 }
-

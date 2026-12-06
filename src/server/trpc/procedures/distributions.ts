@@ -7,6 +7,7 @@ import { createNotification } from "./notifications";
 import { ensureShareHoldingForContribution } from "./share-certificates";
 import { getFeeConfig, recordPlatformFee } from "~/server/fees/platform-fees";
 import { createAuditLog } from "./audit-log";
+import { postDistributionToLedger } from "~/server/accounting/auto-post";
 
 // ─── Create Distribution ──────────────────────────────────────
 
@@ -392,6 +393,11 @@ export const executeDistribution = baseProcedure
     });
 
     // Notify all investors that their payout has been executed
+    try {
+      await postDistributionToLedger(input.distributionId, user.id);
+    } catch (err) {
+      console.error("[ledger] distribution auto-post failed:", err);
+    }
     await createAuditLog(user.id, "EXECUTE_DISTRIBUTION", "Distribution", input.distributionId, {
       propertyId: distribution.propertyId,
       payouts: distribution.payouts.length,

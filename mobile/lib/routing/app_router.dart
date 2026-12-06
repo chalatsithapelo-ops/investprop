@@ -121,7 +121,8 @@ class _PortfolioOrDealsBranch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user;
-    if (user?.isComplianceOfficer == true) return const ComplianceRegistersPage();
+    if (user?.isComplianceOfficer == true)
+      return const ComplianceRegistersPage();
     if (user?.isConveyancer == true) return const ConveyancerDeadlinesPage();
     if (user?.isBondOriginator == true) return const PartnerLeadsPage();
     if (user?.isPropertyOwner == true) return const OwnerProposalsPage();

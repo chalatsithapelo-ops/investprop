@@ -788,7 +788,9 @@ class _SubmitLandPageState extends ConsumerState<_SubmitLandPage> {
     }
     if (picked != null) {
       final file = picked;
-      setState(() => _documents.add(_PickedDoc(kind: 'TITLE_DEED', file: file)));
+      setState(
+        () => _documents.add(_PickedDoc(kind: 'TITLE_DEED', file: file)),
+      );
     }
   }
 
@@ -841,9 +843,7 @@ class _SubmitLandPageState extends ConsumerState<_SubmitLandPage> {
           bondOutstanding: _bondStatus == 'EXISTING'
               ? _num(_bondOutstanding)
               : null,
-          ratesArrears: _ratesStatus == 'ARREARS'
-              ? _num(_ratesArrears)
-              : null,
+          ratesArrears: _ratesStatus == 'ARREARS' ? _num(_ratesArrears) : null,
           popiaConsent: true,
           imageUrls: imageUrls.isEmpty ? null : imageUrls,
           documentUrls: documentUrls.isEmpty ? null : documentUrls,
@@ -1030,8 +1030,7 @@ class _SubmitLandPageState extends ConsumerState<_SubmitLandPage> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline),
-                      onPressed: () =>
-                          setState(() => _documents.removeAt(i)),
+                      onPressed: () => setState(() => _documents.removeAt(i)),
                     ),
                   ],
                 ),

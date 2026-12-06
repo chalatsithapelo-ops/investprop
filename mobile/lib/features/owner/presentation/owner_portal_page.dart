@@ -255,7 +255,9 @@ class _OwnerPortalPageState extends ConsumerState<OwnerPortalPage> {
     }
     if (picked != null) {
       final file = picked;
-      setState(() => _documents.add(_PickedDoc(kind: 'TITLE_DEED', file: file)));
+      setState(
+        () => _documents.add(_PickedDoc(kind: 'TITLE_DEED', file: file)),
+      );
     }
   }
 
@@ -633,7 +635,8 @@ class _OwnerPortalPageState extends ConsumerState<OwnerPortalPage> {
                 contentPadding: EdgeInsets.zero,
                 value: _agreementAccepted,
                 controlAffinity: ListTileControlAffinity.leading,
-                onChanged: (v) => setState(() => _agreementAccepted = v ?? false),
+                onChanged: (v) =>
+                    setState(() => _agreementAccepted = v ?? false),
                 title: const Text(
                   'I have read and agree to the engagement terms for this '
                   'proposal. I understand it is not binding until a formal '

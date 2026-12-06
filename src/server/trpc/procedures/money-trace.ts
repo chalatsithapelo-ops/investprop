@@ -147,6 +147,24 @@ async function traceContribution(id: number): Promise<TraceChain | null> {
       const cfg = await getFeeConfig().catch(() => null);
       if (cfg && cfg.capitalRaiseFeeBps > 0) gaps.push("No capital-raise platform fee booked for this contribution.");
     }
+    const je = await db.journalEntry.findFirst({ where: { reference: `AUTO-CONTRIB-${c.id}` }, select: { id: true, status: true, entryDate: true } });
+    if (je) {
+      nodes.push(
+        node({
+          stage: "General ledger posting",
+          entity: "JournalEntry",
+          id: je.id,
+          direction: "INTERNAL",
+          amount: round2(c.contributionAmount),
+          status: je.status,
+          reference: `AUTO-CONTRIB-${c.id}`,
+          date: je.entryDate,
+          note: "Dr Bank / Cr Investor Capital",
+        }),
+      );
+    } else {
+      gaps.push("No general-ledger posting for this contribution.");
+    }
     if (c.certificate) {
       nodes.push(
         node({
@@ -413,6 +431,12 @@ async function tracePayout(id: number): Promise<TraceChain | null> {
     nodes.push(node({ stage: "Reconciled to bank", entity: "DistributionPayout", id: p.id, status: "RECONCILED", date: p.reconciledAt, note: p.reconciliationNotes }));
   }
   if (p.status === "PAID") {
+    const je = await db.journalEntry.findFirst({ where: { reference: `AUTO-DIST-${d.id}` }, select: { id: true, status: true, entryDate: true } });
+    if (je) {
+      nodes.push(node({ stage: "General ledger posting", entity: "JournalEntry", id: je.id, direction: "INTERNAL", status: je.status, reference: `AUTO-DIST-${d.id}`, date: je.entryDate, note: "Dr equity / Cr Bank and Withholding Tax Payable" }));
+    } else {
+      gaps.push("No general-ledger posting for this distribution.");
+    }
     if (!p.paymentRef) gaps.push("Paid with no bank/payment reference.");
     if (!p.reconciledAt && p.paidAt && Date.now() - p.paidAt.getTime() > 7 * dayMs) gaps.push("Not reconciled to the bank statement after 7 days.");
     if (p.paymentRef) {

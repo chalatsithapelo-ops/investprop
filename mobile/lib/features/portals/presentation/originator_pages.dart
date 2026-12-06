@@ -129,7 +129,10 @@ class _ApplicationCard extends ConsumerWidget {
                   ],
                   if (app['slaBreached'] == true) ...[
                     const SizedBox(height: 4),
-                    const Pill('Overdue to acknowledge', color: AppColors.danger),
+                    const Pill(
+                      'Overdue to acknowledge',
+                      color: AppColors.danger,
+                    ),
                   ],
                 ],
               ),
@@ -146,7 +149,10 @@ class _ApplicationCard extends ConsumerWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 'Documents: ${docs.map((d) => titleCase(asString(d['docType']))).join(', ')}',
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
           if (asString(app['docsRequestedNote']).isNotEmpty)
@@ -235,7 +241,11 @@ class _ApplicationCard extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.timeline, size: 18, color: AppColors.navyLight),
+                      Icon(
+                        Icons.timeline,
+                        size: 18,
+                        color: AppColors.navyLight,
+                      ),
                       SizedBox(width: 6),
                       Text(
                         'Move to bank stage',
@@ -291,7 +301,8 @@ class _ApplicationCard extends ConsumerWidget {
     try {
       await ref.read(portalRepositoryProvider).requestDocuments(id, msg);
       _refreshAll(ref);
-      if (context.mounted) portalSnack(context, 'Request sent to the applicant.');
+      if (context.mounted)
+        portalSnack(context, 'Request sent to the applicant.');
     } catch (e) {
       if (context.mounted) portalSnack(context, errorText(e), error: true);
     }
@@ -318,17 +329,23 @@ class _ApplicationCard extends ConsumerWidget {
               TextField(
                 controller: amount,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Approved amount (R)'),
+                decoration: const InputDecoration(
+                  labelText: 'Approved amount (R)',
+                ),
               ),
               TextField(
                 controller: rate,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(labelText: 'Interest rate %'),
               ),
               TextField(
                 controller: instalment,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Instalment / month (R)'),
+                decoration: const InputDecoration(
+                  labelText: 'Instalment / month (R)',
+                ),
               ),
               TextField(
                 controller: term,
@@ -361,16 +378,22 @@ class _ApplicationCard extends ConsumerWidget {
       c.dispose();
     }
     if (ok != true) return;
-    if ((offer['bankName'] as String).isEmpty || (offer['approvedAmount'] as num) <= 0) {
+    if ((offer['bankName'] as String).isEmpty ||
+        (offer['approvedAmount'] as num) <= 0) {
       if (context.mounted) {
-        portalSnack(context, 'Enter a bank and an approved amount.', error: true);
+        portalSnack(
+          context,
+          'Enter a bank and an approved amount.',
+          error: true,
+        );
       }
       return;
     }
     try {
       await ref.read(portalRepositoryProvider).submitOffer(id, offer);
       _refreshAll(ref);
-      if (context.mounted) portalSnack(context, 'Offer sent - applicant notified.');
+      if (context.mounted)
+        portalSnack(context, 'Offer sent - applicant notified.');
     } catch (e) {
       if (context.mounted) portalSnack(context, errorText(e), error: true);
     }
@@ -406,8 +429,14 @@ class OriginatorPipelinePage extends ConsumerWidget {
               children: [
                 StatGrid(
                   stats: [
-                    PortalStat(label: 'Applications', value: '${asInt(d['total'])}'),
-                    PortalStat(label: 'Pipeline value', value: rand(d['pipelineValue'])),
+                    PortalStat(
+                      label: 'Applications',
+                      value: '${asInt(d['total'])}',
+                    ),
+                    PortalStat(
+                      label: 'Pipeline value',
+                      value: rand(d['pipelineValue']),
+                    ),
                     PortalStat(
                       label: 'Conversion',
                       value: '${asInt(d['conversionRate'])}%',
@@ -419,7 +448,9 @@ class OriginatorPipelinePage extends ConsumerWidget {
                     PortalStat(
                       label: 'SLA breached (>24h)',
                       value: '${asInt(d['slaBreached'])}',
-                      color: asInt(d['slaBreached']) > 0 ? AppColors.danger : null,
+                      color: asInt(d['slaBreached']) > 0
+                          ? AppColors.danger
+                          : null,
                     ),
                     PortalStat(
                       label: 'Awaiting documents',
@@ -443,7 +474,8 @@ class OriginatorPipelinePage extends ConsumerWidget {
                     children: [
                       for (final e in byStage.entries)
                         KeyValueRow(_stageLabels[e.key] ?? e.key, '${e.value}'),
-                      if (byStage.isEmpty) const Text('No applications at a bank stage.'),
+                      if (byStage.isEmpty)
+                        const Text('No applications at a bank stage.'),
                     ],
                   ),
                 ),
@@ -451,10 +483,17 @@ class OriginatorPipelinePage extends ConsumerWidget {
                 PortalCard(
                   child: Column(
                     children: [
-                      KeyValueRow('Converted leads', '${asInt(com['convertedLeads'])}'),
+                      KeyValueRow(
+                        'Converted leads',
+                        '${asInt(com['convertedLeads'])}',
+                      ),
                       KeyValueRow('Earned', rand(com['earned'])),
                       KeyValueRow('Settled', rand(com['settled'])),
-                      KeyValueRow('Outstanding', rand(com['outstanding']), bold: true),
+                      KeyValueRow(
+                        'Outstanding',
+                        rand(com['outstanding']),
+                        bold: true,
+                      ),
                     ],
                   ),
                 ),
@@ -506,7 +545,9 @@ class PartnerLeadsPage extends ConsumerWidget {
                             Expanded(
                               child: Text(
                                 asString(l['contactName'], '-'),
-                                style: const TextStyle(fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                             Pill(titleCase(asString(l['status']))),
