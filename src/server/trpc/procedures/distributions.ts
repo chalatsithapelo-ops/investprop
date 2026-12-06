@@ -6,6 +6,7 @@ import { TRPCError } from "@trpc/server";
 import { createNotification } from "./notifications";
 import { ensureShareHoldingForContribution } from "./share-certificates";
 import { getFeeConfig, recordPlatformFee } from "~/server/fees/platform-fees";
+import { createAuditLog } from "./audit-log";
 
 // ─── Create Distribution ──────────────────────────────────────
 
@@ -222,6 +223,16 @@ export const createDistribution = baseProcedure
     });
 
     // Notify all shareholders about the new distribution (outside transaction)
+    await createAuditLog(user.id, "CREATE_DISTRIBUTION", "Distribution", result.distributionId, {
+      propertyId: input.propertyId,
+      type: input.type,
+      gross: input.grossAmount,
+      managementFee,
+      net: netAmount,
+      platformCarry: platformCarryAmount,
+      investorPool,
+      investors: holdings.length,
+    });
     for (const h of holdings) {
       createNotification(
         h.investorId,
@@ -325,17 +336,17 @@ export const executeDistribution = baseProcedure
     const result = await db.$transaction(async (tx) => {
       const now = new Date();
 
-      // Mark all payouts as paid
-      await tx.distributionPayout.updateMany({
-        where: { distributionId: input.distributionId },
-        data: {
-          status: "PAID",
-          paidAt: now,
-          paymentRef: distribution.property?.spv
-            ? `SPV-${distribution.property.spv.registrationNumber ?? ""}-DIST-${input.distributionId}-${now.toISOString().slice(0, 10)}`
-            : `DIST-${input.distributionId}-${now.toISOString().slice(0, 10)}`,
-        },
-      });
+      // Mark all payouts as paid. Each payout gets its OWN reference so it can
+      // be matched to a single bank line (a shared reference is untraceable).
+      const refBase = distribution.property?.spv
+        ? `SPV-${distribution.property.spv.registrationNumber ?? ""}-DIST-${input.distributionId}-${now.toISOString().slice(0, 10)}`
+        : `DIST-${input.distributionId}-${now.toISOString().slice(0, 10)}`;
+      for (const p of distribution.payouts) {
+        await tx.distributionPayout.update({
+          where: { id: p.id },
+          data: { status: "PAID", paidAt: now, paymentRef: `${refBase}-P${p.id}` },
+        });
+      }
 
       // Mark distribution as distributed
       await tx.distribution.update({
@@ -381,6 +392,12 @@ export const executeDistribution = baseProcedure
     });
 
     // Notify all investors that their payout has been executed
+    await createAuditLog(user.id, "EXECUTE_DISTRIBUTION", "Distribution", input.distributionId, {
+      propertyId: distribution.propertyId,
+      payouts: distribution.payouts.length,
+      totalNetPaid: result.totalPaid,
+      taxWithheld: distribution.payouts.reduce((s, p) => s + p.taxWithheld, 0),
+    });
     for (const payout of distribution.payouts) {
       createNotification(
         payout.investorId,

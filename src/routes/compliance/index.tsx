@@ -25,6 +25,7 @@ import { Navbar } from "~/components/Navbar";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
 import { useAuthStore } from "~/stores/authStore";
 import toast from "react-hot-toast";
+import { CaseFileModal } from "~/components/compliance/CaseFileModal";
 
 export const Route = createFileRoute("/compliance/")({
   component: CompliancePortalPage,
@@ -634,6 +635,7 @@ function CalendarTab({ data, loading, authToken, trpcClient, onChanged, onSeed, 
 // ─── Compliance register tab (complaints / breaches / STR) ─────
 function RegisterTab({ data, loading, authToken, trpcClient, onChanged }: any) {
   const [adding, setAdding] = useState(false);
+  const [openCase, setOpenCase] = useState<number | null>(null);
   const blank = { caseType: "COMPLAINT", title: "", description: "", severity: "MEDIUM", status: "OPEN", subjectName: "", reportedToAuthority: "", dueDate: "" };
   const [form, setForm] = useState<any>(blank);
 
@@ -668,6 +670,7 @@ function RegisterTab({ data, loading, authToken, trpcClient, onChanged }: any) {
           <Count label="Complaints" value={s.complaints} color="text-amber-600" />
           <Count label="STRs (FIC)" value={s.strs} color="text-rose-600" />
           <Count label="Breaches" value={s.breaches} color="text-rose-600" />
+          <Count label="SLA breaches" value={s.slaBreaches ?? 0} color="text-rose-600" />
         </div>
       )}
 
@@ -707,9 +710,14 @@ function RegisterTab({ data, loading, authToken, trpcClient, onChanged }: any) {
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${CASE_SEVERITY[c.severity] ?? "bg-gray-100 text-gray-600"}`}>{c.severity}</span>
                   <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">{c.status}</span>
+                  {c.slaState === "OVERDUE" && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-medium text-rose-700">Past deadline</span>}
+                  {c.slaState === "ACK_OVERDUE" && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">Not acknowledged</span>}
                 </div>
               </div>
-              {!["RESOLVED", "CLOSED"].includes(c.status) && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button onClick={() => setOpenCase(c.id)} className="rounded-lg bg-gray-800 px-2.5 py-1 text-xs font-medium text-white">Case file{c.relatedRefCount ? ` (${c.relatedRefCount} linked)` : ""}</button>
+              </div>
+              {!['RESOLVED', 'CLOSED'].includes(c.status) && c.caseType !== "COMPLAINT" && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {c.status === "OPEN" && <button onClick={() => setStatus(c, "INVESTIGATING")} className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs">Investigate</button>}
                   {c.caseType === "STR" && c.status !== "REPORTED" && <button onClick={() => setStatus(c, "REPORTED")} className="rounded-lg border border-amber-300 px-2.5 py-1 text-xs text-amber-700">Mark reported to FIC</button>}
@@ -721,6 +729,7 @@ function RegisterTab({ data, loading, authToken, trpcClient, onChanged }: any) {
           ))}
         </div>
       )}
+      {openCase !== null && <CaseFileModal caseId={openCase} authToken={authToken} onClose={() => setOpenCase(null)} onChanged={onChanged} />}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
 import { Navbar } from "~/components/Navbar";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
 import { useAuthStore } from "~/stores/authStore";
+import { TraceChains } from "~/components/compliance/TraceChains";
 import toast from "react-hot-toast";
 
 export const Route = createFileRoute("/compliance/finance/")({
@@ -50,7 +51,7 @@ const KIND_OPTIONS = [
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
-type Tab = "overview" | "transactions" | "trail" | "signoff";
+type Tab = "overview" | "transactions" | "trace" | "trail" | "signoff";
 
 function ComplianceFinancePage() {
   const trpc = useTRPC();
@@ -73,6 +74,10 @@ function ComplianceFinancePage() {
   // Investor trail
   const [trailQuery, setTrailQuery] = useState("");
   const [trailInvestor, setTrailInvestor] = useState<number | null>(null);
+
+  // Follow the money
+  const [traceInput, setTraceInput] = useState("");
+  const [traceQuery, setTraceQuery] = useState("");
 
   // Sign-off
   const [opinion, setOpinion] = useState<"UNQUALIFIED" | "QUALIFIED" | "ADVERSE" | "DISCLAIMER">("QUALIFIED");
@@ -105,6 +110,10 @@ function ComplianceFinancePage() {
   const investorSearch = useQuery({
     ...trpc.searchComplianceInvestors.queryOptions({ authToken: authToken ?? "", query: trailQuery.trim() }),
     enabled: !!authToken && isAllowed && tab === "trail" && trailQuery.trim().length >= 2,
+  });
+  const trace = useQuery({
+    ...trpc.traceMoney.queryOptions({ authToken: authToken ?? "", query: traceQuery || "0" }),
+    enabled: !!authToken && isAllowed && tab === "trace" && traceQuery.length > 0,
   });
   const trail = useQuery({
     ...trpc.getComplianceInvestorTrail.queryOptions({ authToken: authToken ?? "", investorId: trailInvestor ?? 0 }),
@@ -215,6 +224,7 @@ function ComplianceFinancePage() {
         <div className="mb-6 flex flex-wrap gap-2 border-b border-gray-200">
           {tabBtn("overview", "Overview & controls")}
           {tabBtn("transactions", "Transactions")}
+          {tabBtn("trace", "Follow the money")}
           {tabBtn("trail", "Investor trail")}
           {tabBtn("signoff", "Sign-off")}
         </div>
@@ -363,7 +373,19 @@ function ComplianceFinancePage() {
                             {r.direction === "OUT" ? "-" : ""}{R2(r.amount)}
                           </td>
                           <td className="px-3 py-2 text-xs text-gray-600">{r.status}</td>
-                          <td className="px-3 py-2 text-xs text-gray-500">{r.reference ?? "-"}</td>
+                          <td className="px-3 py-2 text-xs text-gray-500">
+                            {r.reference ?? "-"}
+                            <button
+                              className="ml-2 rounded border border-rose-200 px-1.5 py-0.5 text-[11px] font-medium text-rose-700 hover:bg-rose-50"
+                              onClick={() => {
+                                setTraceInput(r.key);
+                                setTraceQuery(r.key);
+                                setTab("trace");
+                              }}
+                            >
+                              Trace
+                            </button>
+                          </td>
                         </tr>
                       ))}
                       {(feed.data?.rows ?? []).length === 0 && (
@@ -374,6 +396,35 @@ function ComplianceFinancePage() {
                 </div>
               </>
             )}
+          </div>
+        )}
+
+        {tab === "trace" && (
+          <div className="space-y-4">
+            <form
+              className="rounded-xl border border-gray-200 bg-white p-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setTraceQuery(traceInput.trim());
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <Search size={16} className="text-gray-400" />
+                <input
+                  value={traceInput}
+                  onChange={(e) => setTraceInput(e.target.value)}
+                  placeholder="Payment / Paystack / bank reference, or a record id: C12 contribution, W45 wallet, WD3 withdrawal, P8 payout, T5 trade, S2 subscription"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                />
+                <button type="submit" className="rounded-md bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500">Trace</button>
+              </div>
+              <p className="mt-2 text-xs text-gray-500">
+                Rebuilds who paid, who approved, the fees taken, where the money went next and every audit-log entry - and flags missing links.
+              </p>
+            </form>
+            {traceQuery && trace.isLoading && <div className="flex justify-center py-10"><Loader2 className="animate-spin text-rose-600" /></div>}
+            {traceQuery && trace.data && <TraceChains chains={trace.data.chains} emptyText="No record matches that reference or id." />}
+            {!traceQuery && <p className="py-10 text-center text-sm text-gray-400">Enter a reference or id to follow a rand end-to-end.</p>}
           </div>
         )}
 

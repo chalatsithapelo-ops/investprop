@@ -535,6 +535,14 @@ export const mainNavigationLinks: NavigationLink[] = [
   },
   // ─── Owner Portal ────────────────────────────────────
   {
+    label: "Complaints",
+    to: "/complaints",
+    icon: Gavel,
+    roles: ["INVESTOR", "PROPERTY_OWNER"],
+    hideFromAdmin: true,
+    description: "Lodge a complaint about a payment, withdrawal or distribution and track its resolution",
+  },
+  {
     label: "Owner Portal",
     to: "/owner-portal",
     icon: Send,

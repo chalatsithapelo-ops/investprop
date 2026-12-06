@@ -6,6 +6,7 @@ import '../../../core/format.dart';
 import '../../../widgets/async_value_widget.dart';
 import '../data/portal_repository.dart';
 import 'portal_widgets.dart';
+import 'trace_pages.dart';
 
 String _isoDay(DateTime d) => d.toIso8601String().substring(0, 10);
 
@@ -238,6 +239,13 @@ class _ComplianceFinancePageState extends ConsumerState<ComplianceFinancePage> {
       title: 'Financial oversight',
       onRefresh: () async => _load(),
       actions: [
+        IconButton(
+          tooltip: 'Follow the money',
+          icon: const Icon(Icons.manage_search),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const MoneyTracePage()),
+          ),
+        ),
         IconButton(
           tooltip: 'Sign off period',
           icon: const Icon(Icons.draw_outlined),
@@ -649,6 +657,11 @@ class _TxnTile extends StatelessWidget {
     final party = row['party'] is Map ? Map<String, dynamic>.from(row['party']) : null;
     final flagged = row['flagged'] == true;
     return PortalCard(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MoneyTracePage(initialQuery: asString(row['key'])),
+        ),
+      ),
       child: Row(
         children: [
           Icon(
@@ -1029,6 +1042,11 @@ class _ComplianceRegistersPageState
           children: [
             for (final c in rows)
               PortalCard(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CaseFilePage(caseId: asInt(c['id'])),
+                  ),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1040,6 +1058,17 @@ class _ComplianceRegistersPageState
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
+                        if (asString(c['slaState']) == 'OVERDUE' ||
+                            asString(c['slaState']) == 'ACK_OVERDUE')
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: Pill(
+                              asString(c['slaState']) == 'OVERDUE'
+                                  ? 'Past deadline'
+                                  : 'Not acknowledged',
+                              color: AppColors.danger,
+                            ),
+                          ),
                         Pill(
                           titleCase(asString(c['severity'])),
                           color: severityColor(asString(c['severity'])),

@@ -242,6 +242,10 @@ import {
   getComplianceObligations, upsertComplianceObligation, completeComplianceObligation, seedDefaultObligations,
   getComplianceCases, upsertComplianceCase,
 } from "~/server/trpc/procedures/compliance-registers";
+import {
+  traceMoney, getMyMoneyReferences, submitComplaint, getMyComplaints, replyToComplaint,
+  getComplianceCaseDetail, addComplianceCaseEvent,
+} from "~/server/trpc/procedures/money-trace";
 export const appRouter = createTRPCRouter({
   officeOverview, officeConversations, officeConversation, officeChat,
   officeTasks, officePrepareTask, officeApproveTask, officeCancelTask,
@@ -280,6 +284,13 @@ export const appRouter = createTRPCRouter({
   seedDefaultObligations,
   getComplianceCases,
   upsertComplianceCase,
+  traceMoney,
+  getMyMoneyReferences,
+  submitComplaint,
+  getMyComplaints,
+  replyToComplaint,
+  getComplianceCaseDetail,
+  addComplianceCaseEvent,
   register,
   login,
   logout,

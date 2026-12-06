@@ -44,6 +44,7 @@ import '../features/owner/presentation/owner_proposals_page.dart';
 import '../features/portals/presentation/compliance_pages.dart';
 import '../features/portals/presentation/conveyancer_pages.dart';
 import '../features/portals/presentation/originator_pages.dart';
+import '../features/portals/presentation/trace_pages.dart';
 import '../features/portfolio/presentation/holding_detail_page.dart';
 import '../features/portfolio/presentation/portfolio_page.dart';
 import '../features/profile/presentation/edit_profile_page.dart';
@@ -362,6 +363,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: 'edit',
                     parentNavigatorKey: _rootKey,
                     builder: (_, __) => const EditProfilePage(),
+                  ),
+                  GoRoute(
+                    path: 'complaints',
+                    parentNavigatorKey: _rootKey,
+                    builder: (_, __) => const ComplaintsPage(),
                   ),
                   GoRoute(
                     path: 'subscription',

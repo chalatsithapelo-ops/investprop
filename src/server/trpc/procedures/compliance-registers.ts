@@ -4,6 +4,7 @@ import { db } from "~/server/db";
 import { baseProcedure } from "~/server/trpc/main";
 import { getAuthenticatedUser, requireRole } from "~/server/trpc/auth-helpers";
 import { createAuditLog } from "~/server/trpc/procedures/audit-log";
+import { complaintSla } from "~/server/trpc/procedures/money-trace";
 
 const COMPLIANCE_PORTAL_ROLES = ["COMPLIANCE_OFFICER", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"] as const;
 
@@ -235,12 +236,17 @@ export const getComplianceCases = baseProcedure
       take: 300,
     });
     const openStatuses = ["OPEN", "INVESTIGATING", "REPORTED"];
+    const enriched = rows.map((r) => {
+      const sla = complaintSla(r);
+      return { ...r, relatedRefs: undefined, relatedRefCount: Array.isArray(r.relatedRefs) ? (r.relatedRefs as unknown[]).length : 0, ageDays: sla.ageDays, slaState: sla.state };
+    });
     return {
-      cases: rows,
+      cases: enriched,
       summary: {
         total: rows.length,
         open: rows.filter((r) => openStatuses.includes(r.status)).length,
         complaints: rows.filter((r) => r.caseType === "COMPLAINT").length,
+        slaBreaches: enriched.filter((r) => r.slaState === "OVERDUE" || r.slaState === "ACK_OVERDUE").length,
         strs: rows.filter((r) => r.caseType === "STR").length,
         breaches: rows.filter((r) => r.caseType === "BREACH" || r.caseType === "DATA_INCIDENT").length,
       },
@@ -276,9 +282,21 @@ export const upsertComplianceCase = baseProcedure
       dueDate: input.dueDate ? new Date(input.dueDate) : null,
       closedAt: terminal ? new Date() : null,
     };
+    const prior = input.id ? await db.complianceCase.findUnique({ where: { id: input.id }, select: { status: true } }) : null;
     const row = input.id
       ? await db.complianceCase.update({ where: { id: input.id }, data })
       : await db.complianceCase.create({ data: { ...data, createdById: user.id } });
+    if (!input.id || (prior && prior.status !== row.status)) {
+      await db.complianceCaseEvent.create({
+        data: {
+          caseId: row.id,
+          actorId: user.id,
+          kind: input.id ? "STATUS" : "NOTE",
+          message: input.id ? `Status changed from ${prior?.status} to ${row.status}.` : `Case opened by compliance (${row.caseType}).`,
+          visibleToInvestor: false,
+        },
+      });
+    }
     await createAuditLog(user.id, input.id ? "UPDATE_COMPLIANCE_CASE" : "CREATE_COMPLIANCE_CASE", "ComplianceCase", row.id, { caseType: row.caseType, status: row.status });
     return { id: row.id };
   });

@@ -98,6 +98,50 @@ class PortalRepository {
 
   Future<Json> cases() => _q('getComplianceCases', {'caseType': 'ALL'});
 
+  // ── Follow the money & complaints ──
+  Future<Json> traceMoney(String query) => _q('traceMoney', {'query': query});
+
+  Future<Json> caseDetail(int caseId) =>
+      _q('getComplianceCaseDetail', {'caseId': caseId});
+
+  Future<void> addCaseEvent({
+    required int caseId,
+    required String kind,
+    String message = '',
+    bool visibleToInvestor = false,
+    String? status,
+    Json? linkRef,
+  }) => _m('addComplianceCaseEvent', {
+    'caseId': caseId,
+    'kind': kind,
+    'message': message,
+    'visibleToInvestor': visibleToInvestor,
+    if (status != null) 'status': status,
+    if (linkRef != null) 'linkRef': linkRef,
+  });
+
+  Future<Json> myMoneyReferences() => _q('getMyMoneyReferences');
+
+  Future<Json> myComplaints() => _q('getMyComplaints');
+
+  Future<void> submitComplaint({
+    required String title,
+    required String description,
+    required String category,
+    double? amountDisputed,
+    List<Json> relatedRefs = const [],
+  }) => _m('submitComplaint', {
+    'title': title,
+    'description': description,
+    'category': category,
+    'channel': 'APP',
+    if (amountDisputed != null) 'amountDisputed': amountDisputed,
+    'relatedRefs': relatedRefs,
+  });
+
+  Future<void> replyToComplaint(int caseId, String message) =>
+      _m('replyToComplaint', {'caseId': caseId, 'message': message});
+
   Future<List<Json>> reports() async {
     final raw = await _client.query('getComplianceReports');
     return asJsonList(raw);
@@ -185,6 +229,12 @@ final complianceCasesProvider = FutureProvider.autoDispose<Json>(
 );
 final complianceReportsProvider = FutureProvider.autoDispose<List<Json>>(
   (ref) => ref.watch(portalRepositoryProvider).reports(),
+);
+final myComplaintsProvider = FutureProvider.autoDispose<Json>(
+  (ref) => ref.watch(portalRepositoryProvider).myComplaints(),
+);
+final myMoneyReferencesProvider = FutureProvider.autoDispose<Json>(
+  (ref) => ref.watch(portalRepositoryProvider).myMoneyReferences(),
 );
 
 // Conveyancer

@@ -837,9 +837,33 @@ model ComplianceCase {
   createdById         Int
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @default(now()) @updatedAt
+  // ── Complaint handling & money traceability ──
+  investorId          Int? // the complainant (User) – lets investors see their own cases
+  channel             String? // WEB | APP | EMAIL | PHONE | INTERNAL
+  category            String? // PAYMENT | WITHDRAWAL | DISTRIBUTION | TRADE | FEES | SERVICE | OTHER
+  amountDisputed      Float?
+  relatedRefs         Json? // [{ type, id, reference }] money records the complaint is about
+  acknowledgedAt      DateTime? // TCF: acknowledge promptly (target 5 days)
+  resolution          String?   @db.Text
+  events              ComplianceCaseEvent[]
 
   @@index([caseType])
   @@index([status])
+  @@index([investorId])
+}
+
+/// Append-only timeline of everything done on a compliance case.
+model ComplianceCaseEvent {
+  id                Int            @id @default(autoincrement())
+  caseId            Int
+  actorId           Int?
+  kind              String // SUBMITTED | ACKNOWLEDGED | NOTE | STATUS | LINK | RESOLUTION | INVESTOR_REPLY
+  message           String         @db.Text
+  visibleToInvestor Boolean        @default(false)
+  createdAt         DateTime       @default(now())
+  case              ComplianceCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
 }
 
 // Office records are self-scoped, including for staff. Events are appended with task writes.

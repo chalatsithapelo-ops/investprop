@@ -5,6 +5,7 @@ import { baseProcedure } from "~/server/trpc/main";
 import { getAuthenticatedUser, requireRole } from "~/server/trpc/auth-helpers";
 import { createAuditLog } from "~/server/trpc/procedures/audit-log";
 import { createNotification } from "~/server/trpc/procedures/notifications";
+import { getFeeConfig } from "~/server/fees/platform-fees";
 
 // Independent financial oversight for the compliance officer (Refuge Financial
 // Services): every rand in, out and held in between, with control exceptions
@@ -513,6 +514,100 @@ async function computeFinanceControls(start: Date, end: Date) {
       detail: "Converted referral leads whose commission has not been received from the partner.",
       regulation: "Financial controls",
       samples: overdueCommission.slice(0, 5).map((l) => ({ leadId: l.id, reference: l.reference, amount: round2(l.commissionAmount) })),
+    });
+  }
+
+  // ── C16: every wallet movement must link to something (gateway ref, trade or withdrawal) ──
+  const unlinkedTxns = await db.walletTransaction.findMany({
+    where: { status: "COMPLETED", createdAt: inRange, reference: null, settlementId: null, withdrawalId: null },
+    select: { id: true, type: true, amountCents: true, description: true },
+    take: 100,
+  });
+  if (unlinkedTxns.length > 0) {
+    exceptions.push({
+      code: "WALLET_TXN_UNLINKED",
+      area: "Traceability",
+      severity: "MATERIAL",
+      title: "Wallet movements with no reference, trade or withdrawal link",
+      count: unlinkedTxns.length,
+      amount: rands(unlinkedTxns.reduce((s, t) => s + Math.abs(t.amountCents), 0)),
+      detail: "These cash movements cannot be followed back to a bank/gateway reference or a business event.",
+      regulation: "FICA record-keeping / audit trail",
+      samples: unlinkedTxns.slice(0, 5).map((t) => ({ txnId: t.id, type: t.type, amount: rands(t.amountCents), description: t.description })),
+    });
+  }
+
+  // ── C17: payouts in the same distribution must not share one payment reference ──
+  const sharedRefs = await db.distributionPayout.groupBy({
+    by: ["distributionId", "paymentRef"],
+    where: { status: "PAID", paymentRef: { not: null } },
+    _count: { _all: true },
+    having: { paymentRef: { _count: { gt: 1 } } },
+  });
+  if (sharedRefs.length > 0) {
+    exceptions.push({
+      code: "PAYOUT_SHARED_REFERENCE",
+      area: "Traceability",
+      severity: "RECOMMENDED",
+      title: "Several payouts share a single payment reference",
+      count: sharedRefs.length,
+      amount: 0,
+      detail: "A shared reference cannot be matched to one bank line. New distributions get a unique reference per investor; older ones should be reconciled manually.",
+      regulation: "Audit trail",
+      samples: sharedRefs.slice(0, 5).map((r) => ({ distributionId: r.distributionId, reference: r.paymentRef, payouts: r._count._all })),
+    });
+  }
+
+  // ── C18: platform fee revenue completeness on paid contributions ──
+  const feeCfg = await getFeeConfig().catch(() => null);
+  if (feeCfg && feeCfg.capitalRaiseFeeBps > 0) {
+    const paidIds = await db.investorContribution.findMany({
+      where: { paymentStatus: "PAID", deletedAt: null, contributionDate: inRange },
+      select: { id: true, contributionAmount: true },
+      take: 1000,
+    });
+    if (paidIds.length > 0) {
+      const booked = await db.platformRevenue.findMany({
+        where: { sourceType: "InvestorContribution", sourceId: { in: paidIds.map((p) => p.id) } },
+        select: { sourceId: true },
+      });
+      const have = new Set(booked.map((b) => b.sourceId));
+      const missing = paidIds.filter((p) => !have.has(p.id));
+      if (missing.length > 0) {
+        exceptions.push({
+          code: "FEE_NOT_BOOKED",
+          area: "Revenue completeness",
+          severity: "MATERIAL",
+          title: "Paid contributions with no capital-raise fee booked",
+          count: missing.length,
+          amount: round2(missing.reduce((s, p) => s + (p.contributionAmount * feeCfg.capitalRaiseFeeBps) / 10_000, 0)),
+          detail: "Fee income may be unrecorded, so platform revenue and the investor's net position cannot be reconciled.",
+          regulation: "IFRS 15 / financial controls",
+          samples: missing.slice(0, 5).map((p) => ({ contributionId: p.id, amount: round2(p.contributionAmount) })),
+        });
+      }
+    }
+  }
+
+  // ── C19: complaint handling SLAs (TCF Outcome 6) ──
+  const openComplaints = await db.complianceCase.findMany({
+    where: { caseType: "COMPLAINT", status: { in: ["OPEN", "INVESTIGATING", "REPORTED"] } },
+    select: { id: true, title: true, raisedAt: true, acknowledgedAt: true, dueDate: true, amountDisputed: true },
+  });
+  const ackOverdue = openComplaints.filter((c) => !c.acknowledgedAt && c.raisedAt < daysAgo(5));
+  const resolveOverdue = openComplaints.filter((c) => c.dueDate && c.dueDate < new Date());
+  if (ackOverdue.length + resolveOverdue.length > 0) {
+    const flagged = [...new Map([...ackOverdue, ...resolveOverdue].map((c) => [c.id, c])).values()];
+    exceptions.push({
+      code: "COMPLAINT_SLA",
+      area: "Client complaints",
+      severity: resolveOverdue.length > 0 ? "BLOCKER" : "MATERIAL",
+      title: "Client complaints not acknowledged within 5 days or unresolved after 6 weeks",
+      count: flagged.length,
+      amount: round2(flagged.reduce((s, c) => s + (c.amountDisputed ?? 0), 0)),
+      detail: "Unresolved complaints must be escalated and may be referred by the client to the FAIS Ombud.",
+      regulation: "TCF Outcome 6 / FAIS General Code",
+      samples: flagged.slice(0, 5).map((c) => ({ caseId: c.id, title: c.title, raisedAt: c.raisedAt, acknowledged: !!c.acknowledgedAt })),
     });
   }
 

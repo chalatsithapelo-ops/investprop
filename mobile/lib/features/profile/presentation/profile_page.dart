@@ -216,6 +216,21 @@ class ProfilePage extends ConsumerWidget {
                   const _DigestToggle(),
                   const Divider(height: 1),
                 ],
+                if (user?.isPortalRole != true) ...[
+                  ListTile(
+                    leading: const Icon(
+                      Icons.report_problem_outlined,
+                      color: AppColors.navy,
+                    ),
+                    title: const Text('Complaints'),
+                    subtitle: const Text(
+                      'Report a payment problem and track the resolution',
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => context.push('/profile/complaints'),
+                  ),
+                  const Divider(height: 1),
+                ],
                 ListTile(
                   leading: const Icon(
                     Icons.workspace_premium,

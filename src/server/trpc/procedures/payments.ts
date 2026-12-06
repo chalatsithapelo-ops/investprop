@@ -5,6 +5,7 @@ import { getAuthenticatedUser, requireAuthenticatedUser } from "~/server/trpc/au
 import { TRPCError } from "@trpc/server";
 import { env } from "~/server/env";
 import { createNotification } from "./notifications";
+import { createAuditLog } from "./audit-log";
 
 // ═══════════════════════════════════════════════════════════════
 //  Paystack Payment Gateway Integration
@@ -113,6 +114,11 @@ export const initiateDistributionPayout = baseProcedure
           status: "PROCESSING",
           transferCode: transfer.data.transfer_code,
         });
+        await createAuditLog(user.id, "INITIATE_PAYOUT_TRANSFER", "DistributionPayout", payout.id, {
+          distributionId: distribution.id,
+          amount: payout.netAmount,
+          transferCode: transfer.data.transfer_code,
+        });
 
         await createNotification(
           payout.investorId,
@@ -123,6 +129,11 @@ export const initiateDistributionPayout = baseProcedure
           distribution.propertyId
         );
       } catch (error: any) {
+        await createAuditLog(user.id, "PAYOUT_TRANSFER_FAILED", "DistributionPayout", payout.id, {
+          distributionId: distribution.id,
+          amount: payout.netAmount,
+          error: String(error?.message ?? error).slice(0, 300),
+        }).catch(() => {});
         transferResults.push({
           payoutId: payout.id,
           investorName: payout.investor.name,
@@ -161,7 +172,11 @@ export const verifyPaystackTransfer = baseProcedure
     })
   )
   .query(async ({ input }) => {
-    await getAuthenticatedUser(input.authToken);
+    await requireAuthenticatedUser(
+      input.authToken,
+      ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER", "COMPLIANCE_OFFICER"],
+      "Only managers or compliance can verify payout transfers.",
+    );
     const result = await paystackRequest(`/transfer/verify/${input.transferCode}`, "GET");
     return {
       status: result.data.status,
