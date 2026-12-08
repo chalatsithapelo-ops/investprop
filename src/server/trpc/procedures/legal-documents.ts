@@ -428,7 +428,7 @@ function generateShareholderAgreement(property: any, spv: any) {
 
 <h3>3. SHARE TRANSFERS</h3>
 <p>3.1 Shares may be transferred via the Platform's secondary marketplace.</p>
-<p>3.2 Existing Shareholders have a right of first refusal on any proposed sale, exercisable within 14 days.</p>
+<p>3.2 Existing Shareholders have a right of first refusal on any proposed sale made outside the Platform, exercisable within 14 days. Sales matched on the Platform's secondary marketplace settle on matching and are not subject to that right.</p>
 <p>3.3 The transferee must complete KYC/FICA verification before transfer can be registered.</p>
 
 <h3>4. VOTING</h3>
@@ -816,7 +816,7 @@ function generateInvestmentAgreement(property: any, spv: any, investor: any, hol
 <h3>6. TRANSFER RESTRICTIONS</h3>
 <p>6.1 Shares may be transferred via the Platform's secondary marketplace, subject to:</p>
 <ul>
-<li>(a) Right of first refusal by existing shareholders (14 calendar days);</li>
+<li>(a) Right of first refusal by existing shareholders (14 calendar days) for sales made outside the Platform;</li>
 <li>(b) KYC/FICA verification of the transferee;</li>
 <li>(c) Board approval (not to be unreasonably withheld).</li>
 </ul>

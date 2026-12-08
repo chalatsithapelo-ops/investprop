@@ -207,7 +207,7 @@ export async function placeShareOrderCore(
       },
     });
 
-    // ROFR: If selling, notify existing shareholders with right of first refusal
+    // Existing holders are told of every sell order; the order is not held back for them.
     if (input.side === "SELL") {
       const existingHolders = await db.shareHolding.findMany({
         where: {
@@ -220,8 +220,8 @@ export async function placeShareOrderCore(
       for (const holder of existingHolders) {
         await createNotification(
           holder.investorId,
-          "Right of First Refusal — Shares For Sale",
-          `${user.name} is selling ${input.quantity} shares at R${input.pricePerShare.toFixed(2)}/share (total R${(input.quantity * input.pricePerShare).toFixed(2)}). As an existing shareholder, you have priority to purchase. ${expiresAt ? `Offer expires: ${expiresAt.toLocaleDateString()}.` : ""}`,
+          "Shares for sale",
+          `${user.name} is selling ${input.quantity} shares at R${input.pricePerShare.toFixed(2)}/share (total R${(input.quantity * input.pricePerShare).toFixed(2)}). You can buy them on the share marketplace; the first funded buyer at this price is matched. ${expiresAt ? `Offer expires: ${expiresAt.toLocaleDateString()}.` : ""}`,
           "WARNING",
           "INVESTMENT",
           shareClass.propertyId

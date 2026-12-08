@@ -90,6 +90,7 @@ const navGroups: NavGroup[] = [
     icon: ShieldCheck,
     matchLabels: [
       "Compliance Portal",
+      "Securities Register",
       "KYC Compliance",
       "FICA Verification",
       "Certificate Management",

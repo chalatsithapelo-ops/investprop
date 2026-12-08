@@ -247,6 +247,7 @@ import {
   getComplianceCaseDetail, addComplianceCaseEvent,
 } from "~/server/trpc/procedures/money-trace";
 import { postMissingLedgerEntries, getUnpostedLedgerMoney } from "~/server/trpc/procedures/ledger-backfill";
+import { getSecuritiesRegister, getRegisterProperties } from "~/server/trpc/procedures/securities-register";
 export const appRouter = createTRPCRouter({
   officeOverview, officeConversations, officeConversation, officeChat,
   officeTasks, officePrepareTask, officeApproveTask, officeCancelTask,
@@ -294,6 +295,8 @@ export const appRouter = createTRPCRouter({
   addComplianceCaseEvent,
   postMissingLedgerEntries,
   getUnpostedLedgerMoney,
+  getSecuritiesRegister,
+  getRegisterProperties,
   register,
   login,
   logout,

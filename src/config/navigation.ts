@@ -156,6 +156,13 @@ export const mainNavigationLinks: NavigationLink[] = [
     description: "FSCA / FICA / POPIA audit of the platform with reports for the admin team",
   },
   {
+    label: "Securities Register",
+    to: "/securities-register",
+    icon: BookOpen,
+    roles: ["COMPLIANCE_OFFICER", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER", "ADMIN"],
+    description: "Live statutory register of shareholders, certificates and share movements for each SPV",
+  },
+  {
     label: "Investment Opportunities",
     to: "/investments/opportunities",
     icon: TrendingUp,

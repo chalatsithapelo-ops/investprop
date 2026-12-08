@@ -1,0 +1,26 @@
+body { font-family: Calibri, "Segoe UI", Arial, sans-serif; font-size: 11pt; color: #1a1a1a; line-height: 1.45; }
+h1 { font-size: 21pt; color: #7a5118; margin: 0 0 4pt 0; font-weight: 700; }
+h2 { font-size: 13.5pt; color: #7a5118; margin: 18pt 0 6pt 0; font-weight: 700; border-bottom: 2px solid #d4a02e; padding-bottom: 3pt; }
+h3 { font-size: 11.5pt; color: #111318; margin: 12pt 0 4pt 0; font-weight: 700; }
+p { margin: 0 0 7pt 0; text-align: justify; }
+p.n { margin-left: 28pt; text-indent: -28pt; }
+p.n2 { margin-left: 56pt; text-indent: -28pt; }
+p.n3 { margin-left: 84pt; text-indent: -28pt; }
+.muted { color: #4a4a4a; }
+.small { font-size: 9.5pt; }
+.brand { font-size: 21pt; font-weight: 700; }
+.brand .i { color: #96691a; }
+.brand .p { color: #111318; }
+.eyebrow { color: #7a5118; font-size: 10pt; font-weight: 700; letter-spacing: 1.5pt; text-transform: uppercase; }
+.cover-meta td { padding: 4pt 10pt 4pt 0; font-size: 11pt; vertical-align: top; }
+.cover-meta td.k { color: #7a5118; font-weight: 700; width: 170pt; }
+table.data { border-collapse: collapse; width: 100%; margin: 8pt 0 12pt 0; }
+table.data th { background: #7a5118; color: #ffffff; text-align: left; padding: 5pt 7pt; font-size: 10pt; }
+table.data td { border: 1px solid #cfcfcf; padding: 5pt 7pt; font-size: 10pt; vertical-align: top; }
+.callout { border-left: 4px solid #d4a02e; background: #faf6ec; padding: 7pt 11pt; margin: 9pt 0; }
+.note { border-left: 4px solid #b45309; background: #fff4e5; padding: 7pt 11pt; margin: 9pt 0; font-size: 10pt; }
+.fill { color: #b45309; font-weight: 700; }
+.pagebreak { page-break-before: always; }
+.confidential { font-size: 9pt; color: #6b6b6b; letter-spacing: 1pt; text-transform: uppercase; }
+.sig td { padding: 22pt 14pt 4pt 0; font-size: 10.5pt; vertical-align: bottom; }
+hr { border: none; border-top: 1px solid #ddd; margin: 12pt 0; }

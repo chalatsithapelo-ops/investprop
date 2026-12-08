@@ -78,7 +78,7 @@ async function previewTask(user: OfficeUser, kind: TaskKind, parameters: TaskPar
       priceBand: { pct: collarPct, min: round2(anchor * (1 - collarPct / 100)), max: round2(anchor * (1 + collarPct / 100)) },
       sharesAvailable: available,
       expiresInDays,
-      scope: "Place a limit SELL order for your own shares on the secondary market. Existing shareholders get right of first refusal. The order rests until a funded buyer matches it or it expires after 30 days; nothing is guaranteed. This is a real, binding financial action.",
+      scope: "Place a limit SELL order for your own shares on the secondary market. Existing shareholders are notified of the order but it is not held back for them. The order rests until a funded buyer matches it or it expires after 30 days; nothing is guaranteed. This is a real, binding financial action.",
       notes: parameters.notes ?? "",
     };
   }
