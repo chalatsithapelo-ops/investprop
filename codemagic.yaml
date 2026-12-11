@@ -4,10 +4,11 @@
 # One-time setup in the Codemagic UI (https://codemagic.io):
 #   1. Connect this repository.
 #   2. Teams > Integrations > App Store Connect: add the API key (Issuer ID, Key ID, .p8) named exactly
-#      "investprop_asc".
-#   3. Generate a signing key once:  ssh-keygen -t rsa -b 2048 -m PEM -f cm_key -q -N ""
-#      Add the contents of cm_key as a SECURE variable CERTIFICATE_PRIVATE_KEY in a variable group named
-#      "ios_signing". Keep cm_key safe; do not commit it.
+#      "square15_app_store" (the existing Square 15 key works for every app in the same Apple account).
+#   3. Reuse the Square 15 "ios_signing" group (secure variable CERTIFICATE_PRIVATE_KEY). Apple allows only a
+#      few distribution certificates per account, so reuse the same key instead of generating a new one.
+#      If it must be created: ssh-keygen -t rsa -b 2048 -m PEM -f cm_key -q -N ""  and add the contents of
+#      cm_key to that group. Keep it safe; do not commit it.
 #   4. Register the bundle id io.investprop.investpropMobile in the Apple developer portal and create the
 #      app in App Store Connect.
 #   5. Optional, for push: add an iOS app in the Firebase console, commit mobile/ios/Runner/GoogleService-Info.plist,
@@ -19,7 +20,7 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 120
     integrations:
-      app_store_connect: investprop_asc
+      app_store_connect: square15_app_store
     environment:
       groups:
         - ios_signing

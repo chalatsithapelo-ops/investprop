@@ -109,9 +109,11 @@ iOS: Square 15 reached TestFlight through Codemagic (newer copy in Downloads\squ
   Push on iPhone: Square 15 needed an APNs key, the iOS Firebase app, a push entitlement and a wait for the
   APNs token before reading the FCM token. InvestProp's push is inert on iOS for now (firebase_options has
   Android only); do that as a follow-up after the first TestFlight build.
-Build: iOS cannot be built on Windows. Use Codemagic (codemagic.yaml). Needs the Apple Developer Program
-  (US$99 a year); Apple requires a D-U-N-S only for an organisation, so an individual Apple account
-  (name shown as yours) is possible without one. [YOU]
+Apple account: DECIDED 11 Dec 2026 - use the existing Square 15 Apple Developer account (no new fee, no
+  D-U-N-S). Reuse its Codemagic App Store Connect integration (square15_app_store) and the ios_signing
+  group. Apple may question a financial app published from this account; the licensing and entity decision
+  decides whether public release is allowed. The app is iPhone-only (no iPad screenshots needed). [YOU]
+Build: iOS cannot be built on Windows. Use Codemagic (codemagic.yaml).
 Listing
   Name (30):   InvestProp
   Subtitle (30): Co-invest in SA property
