@@ -1,0 +1,121 @@
+INVESTPROP - APP STORE SUBMISSION PACK
+Prepared 11 December 2026. Everything marked [YOU] needs a person with authority for Investprop (Pty) Ltd.
+
+================================================================
+1. THINGS THAT BLOCK APPROVAL (decide these first)
+================================================================
+a) Financial-services licensing. Apple (guideline 3.2.1 and 5.x) and Google (Financial Services policy) both
+   expect an app that arranges investments to show it is licensed, or acts for a licensed provider.
+   Reviewers can ask for the FSP licence number or the authorisation letter. The legal pack sent to Refuge
+   Financial Services covers this. Do not submit for production until the licensing route is settled and
+   the regulatory statement in src/config/legal.ts is filled in. [YOU]
+b) Publisher entity. The Apple and Google developer accounts must be in the name of the company that provides
+   the service: Investprop (Pty) Ltd, or the licensed entity if Refuge is to publish. Organisation accounts
+   need a D-U-N-S number (free, takes up to 30 days). Start this now. [YOU]
+c) Selling plans (subscriptions). Both stores require their own billing for digital subscriptions bought in
+   the app, and Apple forbids steering users to buy elsewhere. Store builds are built with
+   --dart-define=STORE_BUILD=true, which hides the plan list and the "manage billing on the web" link.
+   Existing subscribers still see their plan. If you want to sell plans inside the app, in-app purchase must
+   be built (separate project). Buying shares and topping up the wallet are financial transactions, not
+   digital goods, so they stay.
+d) Reviewer login. Reviewers need a working account. Do not give them the demo@ accounts (they are to be
+   removed before launch). Create a dedicated one:
+     docker exec -e REVIEWER_PASSWORD='<10+ chars>' investprop-app-1 node scripts/create-reviewer-account.mjs
+   (appreview@investprop.io, FICA-verified so the whole app is visible). [YOU]
+e) Public legal pages. Privacy policy https://investprop.io/legal/privacy and terms https://investprop.io/legal/terms
+   and account deletion https://investprop.io/account-deletion are built. Fill the blanks in src/config/legal.ts
+   (registration number, address, Information Officer) and have your lawyers read the privacy policy before
+   you submit; the stores will publish its URL. [YOU]
+
+================================================================
+2. GOOGLE PLAY
+================================================================
+Account: Play Console organisation account (US$25 once). Identity and D-U-N-S verification needed. [YOU]
+Package name: io.investprop.investprop_mobile (cannot be changed after first upload).
+Signing: run  .\scripts\make-upload-keystore.ps1  yourself (you type the password). Back up
+  mobile\android\upload-keystore.jks and the password. Enrol in Play App Signing when asked.
+Build:   cd mobile
+         flutter build appbundle --release --dart-define=STORE_BUILD=true
+         Upload build\app\outputs\bundle\release\app-release.aab. Raise the number after + in pubspec.yaml
+         version (1.0.0+1) for every upload.
+Target API: 36 (set). Required for new apps since 31 August 2026.
+Test track: create an internal test track first. If the account is a new PERSONAL account, Google requires
+  12 testers opted in for 14 days before production; organisation accounts are exempt.
+
+Store listing
+  App name (30):   InvestProp - Property Investing
+  Short (80):      Co-invest in South African property, track returns and trade shares.
+  Category:        Finance
+  Contact email:   support@investprop.io
+  Privacy policy:  https://investprop.io/legal/privacy
+  Account deletion URL: https://investprop.io/account-deletion
+  Graphics needed: icon 512x512 PNG (have mobile/assets/launcher-icon.png, resize), feature graphic 1024x500,
+                   at least 2 phone screenshots (take 6-8 from the installed app). [YOU or me from the phone]
+
+  Full description (4000):
+    InvestProp lets you invest in South African property alongside other investors, with each deal held in its
+    own company so your exposure is ring-fenced.
+
+    - Browse property opportunities: flips, rentals and developments, with the numbers explained.
+    - Invest from R10,000 and receive a share certificate for the shares you hold.
+    - Track your portfolio, distributions, tax withheld and statements in one place.
+    - Buy and sell shares with other investors on the share marketplace, settled from your in-app wallet.
+    - Vote on decisions that affect the properties you own.
+    - Property owners can submit a property for sale or partnership.
+    - Ask the AI Property Office questions about your portfolio and deals, by text or voice.
+
+    Your money and identity are protected by FICA verification, an audit trail on every action and
+    your explicit confirmation before any money moves.
+
+    Important: property investments carry risk. The value of your shares can fall and you can lose capital.
+    Returns and distributions are not guaranteed, and shares can be hard to sell. Information in the app,
+    including AI summaries, is general information and not personal financial advice.
+    <ADD the licensed-provider statement here once settled.>
+
+Data safety form (declare all as collected; encrypted in transit: yes; user can request deletion: yes)
+  Personal info: name, email, phone, address, government ID number
+  Financial info: investments, share holdings, wallet and transaction history (card and bank details are
+                  entered with Paystack, not stored by us)
+  Photos and files: documents and photos the user uploads
+  Audio: voice (only when the user starts a voice session; streamed to voice/AI providers)
+  App activity and device IDs: actions in the app, push-notification token
+  Shared with third parties: payment provider, hosting, email/push, AI and voice providers, conveyancers or
+  bond originators only when the user asks. Not sold.
+Permissions to justify in the form: RECORD_AUDIO and BLUETOOTH_CONNECT (voice assistant),
+  POST_NOTIFICATIONS (alerts), INTERNET.
+Declarations: Financial features (investment / trading); target audience 18+; no ads; content rating
+  questionnaire (no violence, gambling or user-generated public content); App access = provide reviewer login.
+
+================================================================
+3. APPLE APP STORE
+================================================================
+Account: Apple Developer Program, organisation (US$99 a year), needs D-U-N-S and legal-entity verification. [YOU]
+Bundle ID: io.investprop.investpropMobile (set in the iOS project; register it in the Apple developer portal).
+Build: iOS cannot be built on Windows. Options: (1) Codemagic, config already in codemagic.yaml (needs your
+  App Store Connect API key); (2) a Mac with Xcode. Deployment target set to iOS 13 for the voice plugin.
+Push notifications on iPhone are NOT set up: add an iOS app in the Firebase console, upload an APNs key,
+  add GoogleService-Info.plist and re-run flutterfire configure. The app runs without them (push is silent).
+Listing
+  Name (30):   InvestProp
+  Subtitle (30): Co-invest in SA property
+  Keywords (100): property,investing,real estate,shares,rental,wallet,portfolio,South Africa,distributions
+  Promotional text (170): Invest in South African property from R10,000. Track returns, trade shares and
+    ask the AI Property Office. Capital is at risk.
+  Description: use the Google Play full description above.
+  Support URL: https://investprop.io   Privacy policy URL: https://investprop.io/legal/privacy
+  Age rating: answer the questionnaire; no restricted content (expected 4+).
+  Screenshots: 6.9-inch and 6.5-inch iPhone sets are required (Codemagic or a simulator on a Mac).
+App Privacy ("nutrition label"): same data types as the Google data-safety list above, linked to the user,
+  not used for tracking.
+Review notes: give the reviewer login, explain that investments settle through licensed partners
+  <once settled>, that no purchases of digital goods happen in the app, and where to find Delete account
+  (Profile > Delete account).
+
+================================================================
+4. BEFORE EVERY UPLOAD
+================================================================
+- Update version+build in mobile/pubspec.yaml. Build with --dart-define=STORE_BUILD=true.
+- flutter analyze (only info-level hints today) and install the release build on a real phone.
+- Remove the demo-credentials block from src/routes/login/index.tsx and delete the *@demo.com accounts
+  before public launch (memory note C4).
+- Keep the keystore and key.properties out of git and out of any shared drive.

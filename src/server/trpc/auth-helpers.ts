@@ -55,6 +55,10 @@ export async function getAuthenticatedUser(authToken: string) {
     });
   }
 
+  if (user.status === "DELETED") {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "User not found" });
+  }
+
   // Enforce suspension in real time — a short-lived access token issued before
   // suspension must stop working immediately, not linger until it expires.
   if (user.status === "SUSPENDED") {

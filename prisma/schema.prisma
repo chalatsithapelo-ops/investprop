@@ -657,6 +657,9 @@ model User {
   suspendedAt                DateTime?
   suspendedById              Int?
   suspendedReason            String?
+  // Self-service account deletion: identity and transaction records are kept until retentionUntil (FICA / Companies Act)
+  deletedAt                  DateTime?
+  retentionUntil             DateTime?
   // Token versioning — incrementing invalidates all outstanding refresh tokens
   tokenVersion               Int                      @default(0)
   // Compliance officer record (FSCA RE1/RE5 licensing)
@@ -2150,6 +2153,7 @@ enum UserStatus {
   ACTIVE
   PENDING_APPROVAL
   SUSPENDED
+  DELETED
 }
 
 // ─── Owner Sale Proposals ───────────────────────────────────────

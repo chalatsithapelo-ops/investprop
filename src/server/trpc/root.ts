@@ -248,6 +248,7 @@ import {
 } from "~/server/trpc/procedures/money-trace";
 import { postMissingLedgerEntries, getUnpostedLedgerMoney } from "~/server/trpc/procedures/ledger-backfill";
 import { getSecuritiesRegister, getRegisterProperties } from "~/server/trpc/procedures/securities-register";
+import { getAccountDeletionStatus, deleteMyAccount } from "~/server/trpc/procedures/account-deletion";
 export const appRouter = createTRPCRouter({
   officeOverview, officeConversations, officeConversation, officeChat,
   officeTasks, officePrepareTask, officeApproveTask, officeCancelTask,
@@ -297,6 +298,8 @@ export const appRouter = createTRPCRouter({
   getUnpostedLedgerMoney,
   getSecuritiesRegister,
   getRegisterProperties,
+  getAccountDeletionStatus,
+  deleteMyAccount,
   register,
   login,
   logout,

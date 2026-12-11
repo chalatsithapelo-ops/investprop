@@ -14,4 +14,8 @@ class Env {
 
   /// Base path for all tRPC procedure calls.
   static String get trpcBaseUrl => '$apiBaseUrl/trpc';
+
+  /// True for Google Play / App Store builds (`--dart-define=STORE_BUILD=true`).
+  /// Store builds hide links that sell digital plans outside the store's billing.
+  static const bool storeBuild = bool.fromEnvironment('STORE_BUILD');
 }

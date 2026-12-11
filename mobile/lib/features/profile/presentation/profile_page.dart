@@ -6,6 +6,7 @@ import '../../../config/build_info.dart';
 import '../../../config/env.dart';
 import '../../../config/theme.dart';
 import '../../../core/format.dart';
+import '../../../core/legal_links.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../kyc/data/kyc_repository.dart';
 import '../data/profile_prefs_repository.dart';
@@ -320,6 +321,43 @@ class ProfilePage extends ConsumerWidget {
                     onTap: () => context.push('/profile/track-record'),
                   ),
                 ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'Privacy & legal',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.navy),
+                  title: const Text('Privacy policy'),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () => openLegalPage(context, '/legal/privacy'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.gavel_outlined, color: AppColors.navy),
+                  title: const Text('Terms of use'),
+                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  onTap: () => openLegalPage(context, '/legal/terms'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.delete_outline, color: AppColors.danger),
+                  title: const Text('Delete account'),
+                  subtitle: const Text('Remove your account and personal data'),
+                  trailing: const Icon(Icons.chevron_right, size: 20),
+                  onTap: () => context.push('/profile/delete-account'),
+                ),
               ],
             ),
           ),

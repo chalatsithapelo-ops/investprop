@@ -95,6 +95,9 @@ export const refreshToken = publicProcedure
     if (user.status === "PENDING_APPROVAL") {
       throw new TRPCError({ code: "FORBIDDEN", message: "Account pending approval." });
     }
+    if (user.status === "DELETED") {
+      throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid refresh token" });
+    }
 
     // Generate new tokens
     const newAccessToken = generateAccessToken(user.id);

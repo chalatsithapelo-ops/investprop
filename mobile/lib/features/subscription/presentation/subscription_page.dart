@@ -46,6 +46,7 @@ class SubscriptionPage extends ConsumerWidget {
             children: [
               _CurrentPlanCard(sub: current),
               const SizedBox(height: 24),
+              if (!Env.storeBuild) ...[
               const Text(
                 'Available packages',
                 style: TextStyle(
@@ -90,6 +91,7 @@ class SubscriptionPage extends ConsumerWidget {
                   label: const Text('Manage billing on the web'),
                 ),
               ),
+              ],
               const SizedBox(height: 24),
             ],
           ),

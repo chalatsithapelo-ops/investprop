@@ -117,11 +117,11 @@ export function Footer() {
         <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-[#94a3b8] md:flex-row">
           <p>&copy; {new Date().getFullYear()} {TRUST_CONFIG.companyName}. All rights reserved.</p>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-            <a href="/docs/SECURITY.md" target="_blank" rel="noopener noreferrer" className="hover:text-[#C8A24A]">Privacy (POPIA)</a>
+            <a href="/legal/privacy" className="hover:text-[#C8A24A]">Privacy (POPIA)</a>
             <span>·</span>
-            <a href="/docs/SECURITY.md" target="_blank" rel="noopener noreferrer" className="hover:text-[#C8A24A]">Terms of use</a>
+            <a href="/legal/terms" className="hover:text-[#C8A24A]">Terms of use</a>
             <span>·</span>
-            <a href="/docs/SECURITY.md" target="_blank" rel="noopener noreferrer" className="hover:text-[#C8A24A]">Cookie policy</a>
+            <a href="/account-deletion" className="hover:text-[#C8A24A]">Delete account</a>
             <span>·</span>
             <Link to="/admin/popia-sar" className="hover:text-[#C8A24A]">POPIA data request</Link>
           </div>

@@ -165,7 +165,7 @@ class _DistressedDealsPageState extends ConsumerState<DistressedDealsPage> {
       );
     }
     if (!_entitled) {
-      return _UpgradeLock(onUpgrade: _openPricing);
+      return _UpgradeLock(onUpgrade: Env.storeBuild ? null : _openPricing);
     }
 
     return CustomScrollView(
@@ -634,7 +634,7 @@ class _FilterSheetState extends State<_FilterSheet> {
 class _UpgradeLock extends StatelessWidget {
   const _UpgradeLock({required this.onUpgrade});
 
-  final VoidCallback onUpgrade;
+  final VoidCallback? onUpgrade;
 
   @override
   Widget build(BuildContext context) {
@@ -675,15 +675,22 @@ class _UpgradeLock extends StatelessWidget {
           style: TextStyle(color: AppColors.textSecondary, height: 1.4),
         ),
         const SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: onUpgrade,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            backgroundColor: AppColors.navy,
+        if (onUpgrade != null)
+          FilledButton.icon(
+            onPressed: onUpgrade,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              backgroundColor: AppColors.navy,
+            ),
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: const Text('View plans'),
+          )
+        else
+          const Text(
+            'This feature is not included in your current plan.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary),
           ),
-          icon: const Icon(Icons.open_in_new, size: 18),
-          label: const Text('View plans'),
-        ),
       ],
     );
   }

@@ -29,7 +29,7 @@ export const login = publicProcedure
       where: { email: input.email },
     });
 
-    if (!user) {
+    if (!user || user.status === "DELETED") {
       throw new TRPCError({
         code: "UNAUTHORIZED",
         message: "Invalid email or password",

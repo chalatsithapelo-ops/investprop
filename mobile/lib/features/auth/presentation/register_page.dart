@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../config/theme.dart';
 import '../../../core/api/api_exception.dart';
+import '../../../core/legal_links.dart';
 import '../application/auth_controller.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
@@ -212,6 +213,12 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                       : const Text('Create account'),
                 ),
                 const SizedBox(height: 12),
+                const Text(
+                  'By creating an account you agree to our Terms of Use and Privacy Policy.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+                const LegalLinksRow(color: AppColors.textSecondary),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
