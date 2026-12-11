@@ -30,7 +30,11 @@ e) Public legal pages. Privacy policy https://investprop.io/legal/privacy and te
 ================================================================
 2. GOOGLE PLAY
 ================================================================
-Account: Play Console organisation account (US$25 once). Identity and D-U-N-S verification needed. [YOU]
+Account: Square 15 was set up as a PERSONAL Play account (its notes say 20 testers for 14 days were needed
+  before production). The same account can host InvestProp (no second US$25), but the developer name and
+  address then show publicly as you personally, and Google's financial-features declaration expects the
+  business. Decide: reuse it, or open an organisation account for Investprop (Pty) Ltd (D-U-N-S, US$25).
+  Organisation accounts skip the closed-test gate. [YOU]
 Package name: io.investprop.investprop_mobile (cannot be changed after first upload).
 Signing: run  .\scripts\make-upload-keystore.ps1  yourself (you type the password). Back up
   mobile\android\upload-keystore.jks and the password. Enrol in Play App Signing when asked.
@@ -110,6 +114,41 @@ App Privacy ("nutrition label"): same data types as the Google data-safety list 
 Review notes: give the reviewer login, explain that investments settle through licensed partners
   <once settled>, that no purchases of digital goods happen in the app, and where to find Delete account
   (Profile > Delete account).
+
+================================================================
+3b. LESSONS FROM THE SQUARE 15 LAUNCH (applied here, do not repeat the mistakes)
+================================================================
+Path that worked there: internal testing (install from Play, 24-72h) -> closed testing (personal accounts:
+  at least 12-20 testers opted in for 14 continuous days, recruit 25 as buffer; check the exact number in the
+  console) -> apply for production access -> production. Bump the versionCode for every upload.
+Manifest hygiene (Play flags these): remove AD_ID if no ads, no background location, no screen-share /
+  media-projection permission pulled in by a plugin, no unused storage permissions. Checked on our merged
+  release manifest: only INTERNET, RECORD_AUDIO, POST_NOTIFICATIONS, MODIFY_AUDIO_SETTINGS,
+  BLUETOOTH_CONNECT, VIBRATE, WAKE_LOCK, ACCESS_NETWORK_STATE. Re-check after adding any plugin.
+Security mistakes found in the Square 15 audit, none present here: admin SDK key or payment secrets shipped
+  in the APK, passwords in SharedPreferences, cleartext HTTP, tokens printed in release builds. We use
+  secure storage, HTTPS only, allowBackup=false, no secrets in assets. Keep it that way.
+Firebase key: the Android API key in lib/firebase_options.dart is public by design but restrict it in
+  Google Cloud > Credentials to package io.investprop.investprop_mobile + SHA-1, and only the FCM and
+  Installations APIs. Add TWO SHA-1s: the upload key and the Play App Signing key (shown in Play Console >
+  Setup > App signing after the first upload). Missing the second one breaks push on Play installs. [YOU]
+Upload keystore: create a NEW one for InvestProp (the script does). Never reuse the Square 15 keystore.
+  Keep key.properties and the .jks out of git and out of OneDrive.
+Listing text: plain headings only, no decorative symbols or emoji (Google rejects those), no claims for
+  features that do not exist, no superlatives. Make the privacy policy and the app match: Square 15's
+  policy listed providers it did not use. Ours was checked against the code (Paystack, Resend, Firebase
+  push, AI and voice providers; no analytics, crash reporting, location or camera).
+Content rating (IARC, category: all other app types): violence, sexual content, language, drugs, gambling
+  all NO. Users interact: NO (no chat between users). Digital purchases: NO in store builds. Financial
+  features: YES, declare as investing / trading. Expect a low rating with a financial-services notice.
+Data safety: encrypted in transit YES; deletion available YES (in-app + web URL above); ad ID NO;
+  no location, no camera; collected = name, email, phone, address, government ID number, financial info,
+  photos/files, voice, app activity, device ID (push token). Shared with processors, not sold.
+Device smoke test before every upload (real phone, release build): fresh install, register, log in/out,
+  mic prompt and voice, push received, invest flow to payment screen, wallet, delete-account screen shows
+  blockers, privacy/terms links open, no crash on rotate or background/resume, poor network shows errors.
+Reviewer login: the store reviewers must reach the whole app; give them the appreview@ account and say so.
+iOS: nothing was done for Square 15 on iOS, so there is no earlier iOS process to copy. Use Codemagic.
 
 ================================================================
 4. BEFORE EVERY UPLOAD
