@@ -30,11 +30,11 @@ e) Public legal pages. Privacy policy https://investprop.io/legal/privacy and te
 ================================================================
 2. GOOGLE PLAY
 ================================================================
-Account: Square 15 was set up as a PERSONAL Play account (its notes say 20 testers for 14 days were needed
-  before production). The same account can host InvestProp (no second US$25), but the developer name and
-  address then show publicly as you personally, and Google's financial-features declaration expects the
-  business. Decide: reuse it, or open an organisation account for Investprop (Pty) Ltd (D-U-N-S, US$25).
-  Organisation accounts skip the closed-test gate. [YOU]
+Account: DECIDED 11 Dec 2026 - use the existing PERSONAL Play account that Square 15 uses (no D-U-N-S yet).
+  Consequences: the developer name and contact shown on the listing are the account holder's; production access
+  needs a closed test first (testers opted in for 14 continuous days; check the current number in the console,
+  Square 15's notes say 20); the financial-features declaration still applies. If the business later gets a
+  D-U-N-S, the app can be transferred to an organisation account. [YOU]
 Package name: io.investprop.investprop_mobile (cannot be changed after first upload).
 Signing: run  .\scripts\make-upload-keystore.ps1  yourself (you type the password). Back up
   mobile\android\upload-keystore.jks and the password. Enrol in Play App Signing when asked.
@@ -95,10 +95,23 @@ Declarations: Financial features (investment / trading); target audience 18+; no
 ================================================================
 Account: Apple Developer Program, organisation (US$99 a year), needs D-U-N-S and legal-entity verification. [YOU]
 Bundle ID: io.investprop.investpropMobile (set in the iOS project; register it in the Apple developer portal).
-Build: iOS cannot be built on Windows. Options: (1) Codemagic, config already in codemagic.yaml (needs your
-  App Store Connect API key); (2) a Mac with Xcode. Deployment target set to iOS 13 for the voice plugin.
-Push notifications on iPhone are NOT set up: add an iOS app in the Firebase console, upload an APNs key,
-  add GoogleService-Info.plist and re-run flutterfire configure. The app runs without them (push is silent).
+iOS: Square 15 reached TestFlight through Codemagic (newer copy in Downloads\square_15-master). Its git log shows
+  the failures to avoid, all now handled in codemagic.yaml, mobile/ios/Podfile and the Xcode project:
+  - deployment target must be iOS 15 (Codemagic's Xcode rejects 13); set in the Podfile and the project.
+  - pin Flutter 3.32.8 and Xcode 26.6 (newer Flutter breaks livekit_client; older Xcode crashes at launch).
+  - permission_handler needs PERMISSION_MICROPHONE=1 in the Podfile or the mic prompt never appears.
+  - disable Swift Package Manager; sign with app-store-connect fetch-signing-files --create and a
+    CERTIFICATE_PRIVATE_KEY secret, not manual profiles (a Flutter migration kept wiping manual signing).
+  - build number = BUILD_NUMBER + 100 so TestFlight uploads never collide.
+  - ITSAppUsesNonExemptEncryption=false (done) so TestFlight does not block every build on export compliance.
+  - register PrivacyInfo.xcprivacy and GoogleService-Info.plist in the Runner target (script in codemagic.yaml).
+  - leave submit_to_testflight false until Beta App Information exists.
+  Push on iPhone: Square 15 needed an APNs key, the iOS Firebase app, a push entitlement and a wait for the
+  APNs token before reading the FCM token. InvestProp's push is inert on iOS for now (firebase_options has
+  Android only); do that as a follow-up after the first TestFlight build.
+Build: iOS cannot be built on Windows. Use Codemagic (codemagic.yaml). Needs the Apple Developer Program
+  (US$99 a year); Apple requires a D-U-N-S only for an organisation, so an individual Apple account
+  (name shown as yours) is possible without one. [YOU]
 Listing
   Name (30):   InvestProp
   Subtitle (30): Co-invest in SA property
@@ -148,7 +161,7 @@ Device smoke test before every upload (real phone, release build): fresh install
   mic prompt and voice, push received, invest flow to payment screen, wallet, delete-account screen shows
   blockers, privacy/terms links open, no crash on rotate or background/resume, poor network shows errors.
 Reviewer login: the store reviewers must reach the whole app; give them the appreview@ account and say so.
-iOS: nothing was done for Square 15 on iOS, so there is no earlier iOS process to copy. Use Codemagic.
+iOS: see section 3; the newer Square 15 copy in Downloads has a working Codemagic flow that was copied.
 
 ================================================================
 4. BEFORE EVERY UPLOAD

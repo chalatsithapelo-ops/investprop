@@ -18,5 +18,6 @@
   "prettier.configPath": "prettier.config.mjs",
   "editor.tabSize": 2,
   "files.insertFinalNewline": true,
-  "files.trimTrailingWhitespace": true
+  "files.trimTrailingWhitespace": true,
+  "java.configuration.updateBuildConfiguration": "interactive"
 }

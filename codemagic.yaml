@@ -1,37 +1,102 @@
-# Codemagic builds the iOS app on a Mac (iOS cannot be built on Windows) and uploads it to TestFlight.
-# One-time setup in Codemagic: connect this repository; add an App Store Connect API key under
-# Teams > Integrations (name it "investprop_asc"); set the bundle id in iOS code signing.
+# Codemagic builds the iOS app on a Mac and uploads it to TestFlight. Modelled on the Square 15 workflow
+# that reached TestFlight; each step below fixes a failure that workflow hit.
+#
+# One-time setup in the Codemagic UI (https://codemagic.io):
+#   1. Connect this repository.
+#   2. Teams > Integrations > App Store Connect: add the API key (Issuer ID, Key ID, .p8) named exactly
+#      "investprop_asc".
+#   3. Generate a signing key once:  ssh-keygen -t rsa -b 2048 -m PEM -f cm_key -q -N ""
+#      Add the contents of cm_key as a SECURE variable CERTIFICATE_PRIVATE_KEY in a variable group named
+#      "ios_signing". Keep cm_key safe; do not commit it.
+#   4. Register the bundle id io.investprop.investpropMobile in the Apple developer portal and create the
+#      app in App Store Connect.
+#   5. Optional, for push: add an iOS app in the Firebase console, commit mobile/ios/Runner/GoogleService-Info.plist,
+#      upload an APNs key in Firebase, and enable Push Notifications on the App ID.
+
 workflows:
   ios-release:
     name: iOS release (TestFlight)
     instance_type: mac_mini_m2
-    max_build_duration: 60
+    max_build_duration: 120
     integrations:
       app_store_connect: investprop_asc
     environment:
-      flutter: 3.32.8
-      xcode: latest
+      groups:
+        - ios_signing
+      flutter: 3.32.8        # newer Flutter breaks livekit_client in this lockfile
+      xcode: 26.6            # older Xcode crashes at launch on the iOS 27 SDK without scene lifecycle
       cocoapods: default
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: io.investprop.investpropMobile
       vars:
-        APP_STORE_APPLE_ID: "SET_AFTER_CREATING_THE_APP_IN_APP_STORE_CONNECT"
+        BUNDLE_ID: io.investprop.investpropMobile
     working_directory: mobile
     scripts:
-      - name: Install dependencies
-        script: flutter packages pub get
-      - name: Install pods
+      - name: Require signing private key
+        script: |
+          if [ -z "$CERTIFICATE_PRIVATE_KEY" ]; then
+            echo "CERTIFICATE_PRIVATE_KEY is not set. Add it to the ios_signing group in Codemagic."
+            exit 1
+          fi
+      - name: Use CocoaPods only (Swift Package Manager migration clobbers signing)
+        script: flutter config --no-enable-swift-package-manager || true
+      - name: Get Flutter packages
+        script: flutter pub get
+      - name: Install CocoaPods
+        script: cd ios && pod install
+      - name: Register privacy manifest and Firebase plist in the Runner target
         script: |
           cd ios
-          pod install
+          ruby -e '
+          require "xcodeproj"
+          project = Xcodeproj::Project.open("Runner.xcodeproj")
+          target = project.targets.find { |t| t.name == "Runner" }
+          group = project.main_group.find_subpath("Runner", true)
+          ["GoogleService-Info.plist", "PrivacyInfo.xcprivacy"].each do |name|
+            next unless File.exist?("Runner/#{name}")
+            exists = target.resources_build_phase.files.any? { |bf| bf.file_ref && bf.file_ref.display_name == name }
+            unless exists
+              target.add_resources([group.new_file(name)])
+              puts "Added #{name} to Runner target"
+            end
+          end
+          project.save
+          '
       - name: Set up code signing
-        script: xcode-project use-profiles
+        script: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: Enable push entitlement when the profile allows it
+        script: |
+          HAS_PUSH=""
+          for p in "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision; do
+            security cms -D -i "$p" > /tmp/profile.plist 2>/dev/null || continue
+            if grep -q "$BUNDLE_ID" /tmp/profile.plist && grep -q "aps-environment" /tmp/profile.plist; then HAS_PUSH=1; fi
+          done
+          if [ -z "$HAS_PUSH" ]; then
+            echo "Profile has no push capability; skipping push entitlement."
+            exit 0
+          fi
+          rm -f ios/Runner/Runner.entitlements
+          /usr/libexec/PlistBuddy -c "Add :aps-environment string production" ios/Runner/Runner.entitlements
+          cd ios
+          ruby -e '
+          require "xcodeproj"
+          project = Xcodeproj::Project.open("Runner.xcodeproj")
+          target = project.targets.find { |t| t.name == "Runner" }
+          target.build_configurations.each { |c| c.build_settings["CODE_SIGN_ENTITLEMENTS"] = "Runner/Runner.entitlements" }
+          project.save
+          '
+      - name: Verify a distribution certificate is installed
+        script: |
+          security find-identity -v -p codesigning
+          security find-identity -v -p codesigning | grep -Eq "Apple Distribution|iPhone Distribution" || { echo "No distribution certificate installed."; exit 1; }
       - name: Build IPA
         script: |
           flutter build ipa --release \
             --build-name=1.0.0 \
-            --build-number=$(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID") + 1)) \
+            --build-number=$((BUILD_NUMBER + 100)) \
             --dart-define=STORE_BUILD=true \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
@@ -39,4 +104,6 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # External beta review needs Beta App Information in App Store Connect; internal testers do not.
+        submit_to_testflight: false
+        submit_to_app_store: false
