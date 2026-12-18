@@ -73,24 +73,6 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* Stats Section */}
-      <section className="border-y border-gray-200 bg-gray-50 px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 sm:grid-cols-3">
-          <div className="text-center">
-            <p className="text-4xl font-bold text-gold-600">120+</p>
-            <p className="mt-1 text-gray-500">Properties Listed</p>
-          </div>
-          <div className="text-center">
-            <p className="text-4xl font-bold text-gold-600">8,500+</p>
-            <p className="mt-1 text-gray-500">Active Investors</p>
-          </div>
-          <div className="text-center">
-            <p className="text-4xl font-bold text-gold-600">R2.4B+</p>
-            <p className="mt-1 text-gray-500">Total Invested</p>
-          </div>
-        </div>
-      </section>
-
       {/* Features Section */}
       <section className="px-4 py-20 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
