@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Navbar } from '~/components/Navbar'
+import { AppDownloadButtons } from '~/components/AppDownloadButtons'
 
 export const Route = createFileRoute('/')({
   component: LandingPage,
@@ -64,6 +65,10 @@ function LandingPage() {
             >
               Sign In
             </Link>
+          </div>
+          <div className="mt-8">
+            <p className="mb-3 text-sm font-medium text-gray-500">Get the mobile app</p>
+            <AppDownloadButtons />
           </div>
         </div>
       </section>

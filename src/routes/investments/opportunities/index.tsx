@@ -146,7 +146,7 @@ function InvestmentOpportunitiesPage() {
               <Wallet className="mt-0.5 flex-shrink-0 text-gold-400" size={20} />
               <div>
                 <p className="text-sm font-semibold text-gray-900">3. Fund &amp; commit</p>
-                <p className="mt-0.5 text-xs text-gray-600">EFT into the ring-fenced trust account. 5-day cooling-off period.</p>
+                <p className="mt-0.5 text-xs text-gray-600">EFT using the bank details shown when you commit. 5-day cooling-off period.</p>
               </div>
             </div>
             <div className="flex items-start gap-3 rounded-lg bg-navy-900/60 p-3">

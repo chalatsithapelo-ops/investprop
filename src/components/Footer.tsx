@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Shield, Lock, FileText, Mail, Building2 } from "lucide-react";
+import { Shield, FileText, Mail, Building2 } from "lucide-react";
 
 /**
  * Trust-signal footer shown on every page (mounted in __root.tsx).
@@ -14,7 +14,6 @@ import { Shield, Lock, FileText, Mail, Building2 } from "lucide-react";
 const TRUST_CONFIG = {
   auditor: "Independent SA auditor",
   bank: "FNB Business + Standard Bank Custody",
-  custodian: "Ring-fenced trust account: STBB Smith Tabata Buchanan Boyes Inc.",
   companyName: "Investprop (Pty) Ltd",
 };
 
@@ -35,10 +34,6 @@ export function Footer() {
           <div className="flex items-center gap-2">
             <Building2 className="text-[#C8A24A]" size={16} />
             <span className="text-[#cbd5e1]"><strong className="text-white">Banking:</strong> {TRUST_CONFIG.bank}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Lock className="text-[#C8A24A]" size={16} />
-            <span className="text-[#cbd5e1]"><strong className="text-white">{TRUST_CONFIG.custodian}</strong></span>
           </div>
         </div>
       </div>
