@@ -33,9 +33,15 @@ function StoreButton({ href, small, name }: { href: string; small: string; name:
 
 export function AppDownloadButtons() {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-      <StoreButton href={APP_LINKS.android} small="Get it on" name="Google Play" />
-      <StoreButton href={APP_LINKS.ios} small="Download on the" name="App Store" />
+    <div>
+      <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <StoreButton href={APP_LINKS.android} small="Android - direct download" name="Download APK" />
+        <StoreButton href={APP_LINKS.ios} small="iPhone beta" name="TestFlight" />
+      </div>
+      <p className="mx-auto mt-3 max-w-md text-xs text-gray-500">
+        Android: allow installs from your browser when asked. iPhone: until TestFlight opens, open investprop.io in
+        Safari and choose Share, then Add to Home Screen.
+      </p>
     </div>
   );
 }
