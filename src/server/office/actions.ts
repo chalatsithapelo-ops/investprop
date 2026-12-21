@@ -245,7 +245,7 @@ export const ACTION_REGISTRY: Record<string, AnyEntry> = {
         minDiscountPct: a.minDiscountPct,
         minAIGrade: a.minAIGrade,
         sortBy: a.sortBy ?? "newest",
-        limit: a.limit ?? 5,
+        limit: a.propertyKind === "house" ? 40 : (a.limit ?? 5),
         page: 1,
       })) as any;
       if (res.entitled === false) {
@@ -255,10 +255,15 @@ export const ACTION_REGISTRY: Record<string, AnyEntry> = {
           liveListings: res.totalCount,
         };
       }
+      let rows = res.listings as Array<Record<string, any>>;
+      // Scraped sources sometimes label vacant stands as residential; a house request must not return them.
+      if (a.propertyKind === "house") {
+        rows = rows.filter((l) => !/vacant|\bstand\b|\berf\b|\bplot\b|\bland\b/i.test(`${l.title ?? ""}`)).slice(0, a.limit ?? 5);
+      }
       return {
         totalCount: res.totalCount,
-        shown: res.listings.length,
-        listings: (res.listings as Array<Record<string, any>>).map(compactDeal),
+        shown: rows.length,
+        listings: rows.map(compactDeal),
         note: res.totalCount === 0
           ? "Nothing matches. Widen the filters (higher price, drop the property kind, or try another province) and say what you changed."
           : "Prices are asking prices. Mention the AI grade and that it is research, not advice.",
