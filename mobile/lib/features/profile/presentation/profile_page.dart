@@ -141,6 +141,28 @@ class ProfilePage extends ConsumerWidget {
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(
+                      Icons.work_outline,
+                      color: AppColors.navy,
+                    ),
+                    title: const Text('My deal tracker'),
+                    subtitle: const Text('Track deals from first look to bid'),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => context.push('/profile/distressed-tracker'),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.event_outlined,
+                      color: AppColors.navy,
+                    ),
+                    title: const Text('Auction calendar'),
+                    subtitle: const Text('Upcoming auctions and sheriff sales'),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => context.push('/profile/distressed-calendar'),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(
                       Icons.notifications_active_outlined,
                       color: AppColors.navy,
                     ),

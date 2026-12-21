@@ -744,6 +744,8 @@ model User {
   subscription               Subscription?
   subscriptionPayments       SubscriptionPayment[]
   distressedAlertSub         DistressedAlertSubscription?
+  distressedSavedSearches    DistressedSavedSearch[]
+  distressedTrackedDeals     DistressedTrackedDeal[]
   referralLeads              ReferralLead[]
   prequalifications          Prequalification[]
   homeLoanApplications       HomeLoanApplication[]
@@ -1934,6 +1936,10 @@ model DistressedListing {
   lastScrapedAt DateTime?
   // Reminder tracking (so we don't email the same person twice for the same trigger)
   remindersSent Json? // { auction7: ts, auction3: ts, auction1: ts, priceDropFromR: number }
+  // Vision screening of the listing photo: { conditionScore, issues[], renovationBand, summary }
+  aiPhotoAssessment Json?
+  aiPhotoAssessedAt DateTime?
+  trackedBy     DistressedTrackedDeal[]
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
   priceHistory  DistressedListingPriceHistory[]
@@ -2895,3 +2901,41 @@ model AiPrediction {
   @@index([createdAt])
 }
 
+/// A named distressed-deal search a subscriber saved, optionally with its own alerts.
+model DistressedSavedSearch {
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  provinces      Json? // string[]
+  cities         Json? // string[]
+  maxPrice       Float?
+  minDiscountPct Float?
+  minAIGrade     String? // A | B | C | D | E
+  propertyTypes  Json? // string[]
+  alertsEnabled  Boolean   @default(true)
+  channelEmail   Boolean   @default(true)
+  channelPush    Boolean   @default(true)
+  lastAlertedAt  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+
+  @@index([userId])
+}
+
+/// A subscriber's personal pipeline entry for a distressed listing (stage, notes, own max bid).
+model DistressedTrackedDeal {
+  id        Int               @id @default(autoincrement())
+  userId    Int
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingId Int
+  listing   DistressedListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  stage     String            @default("INTERESTED") // INTERESTED | VIEWING | DUE_DILIGENCE | BID_PLACED | WON | LOST | PASSED
+  notes     String?
+  maxBid    Float?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @default(now()) @updatedAt
+
+  @@unique([userId, listingId])
+  @@index([userId, stage])
+}

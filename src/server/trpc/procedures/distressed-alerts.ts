@@ -189,10 +189,46 @@ function buildAlertEmail(
 /** Core subscriber-alert run. Reusable by the admin procedure and the scheduler. */
 export async function runSubscriberAlertsCore(opts: { dryRun?: boolean }) {
     const dryRun = opts.dryRun ?? false;
-    const subs = await db.distressedAlertSubscription.findMany({
+    const userSelect = { select: { id: true, name: true, email: true, role: true } } as const;
+    const legacySubs = await db.distressedAlertSubscription.findMany({
       where: { active: true },
-      include: { user: { select: { id: true, name: true, email: true, role: true } } },
+      include: { user: userSelect },
     });
+    const savedSearches = await db.distressedSavedSearch.findMany({
+      where: { alertsEnabled: true },
+      include: { user: userSelect },
+    });
+    // Both kinds of alert source share one matching loop; touch() records when it last fired.
+    const subs = [
+      ...legacySubs.map((s) => ({
+        user: s.user,
+        provinces: s.provinces,
+        cities: s.cities,
+        maxPrice: s.maxPrice,
+        minDiscountPct: s.minDiscountPct,
+        minAIGrade: s.minAIGrade,
+        propertyTypes: s.propertyTypes,
+        channelEmail: s.channelEmail,
+        channelPush: s.channelPush,
+        lastAlertedAt: s.lastAlertedAt,
+        touch: (at: Date) =>
+          db.distressedAlertSubscription.update({ where: { id: s.id }, data: { lastAlertedAt: at } }),
+      })),
+      ...savedSearches.map((s) => ({
+        user: s.user,
+        provinces: s.provinces,
+        cities: s.cities,
+        maxPrice: s.maxPrice,
+        minDiscountPct: s.minDiscountPct,
+        minAIGrade: s.minAIGrade,
+        propertyTypes: s.propertyTypes,
+        channelEmail: s.channelEmail,
+        channelPush: s.channelPush,
+        lastAlertedAt: s.lastAlertedAt,
+        touch: (at: Date) =>
+          db.distressedSavedSearch.update({ where: { id: s.id }, data: { lastAlertedAt: at } }),
+      })),
+    ];
 
     const now = new Date();
     const emailItems: BatchEmailItem[] = [];
@@ -348,10 +384,7 @@ export async function runSubscriberAlertsCore(opts: { dryRun?: boolean }) {
         });
       }
 
-      await db.distressedAlertSubscription.update({
-        where: { id: sub.id },
-        data: { lastAlertedAt: now },
-      });
+      await sub.touch(now);
     }
 
     let emailsSent = 0;

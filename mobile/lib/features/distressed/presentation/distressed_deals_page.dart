@@ -6,9 +6,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../config/env.dart';
 import '../../../config/theme.dart';
 import '../../../core/api/api_exception.dart';
+import '../../../core/format.dart';
 import '../data/distressed_repository.dart';
 import '../domain/distressed_deal.dart';
 import 'distressed_deal_card.dart';
+import 'distressed_workflow_widgets.dart';
 
 class DistressedDealsPage extends ConsumerStatefulWidget {
   const DistressedDealsPage({super.key});
@@ -21,6 +23,7 @@ class DistressedDealsPage extends ConsumerStatefulWidget {
 class _DistressedDealsPageState extends ConsumerState<DistressedDealsPage> {
   final _scrollController = ScrollController();
   final _deals = <DistressedDeal>[];
+  List<DistressedDeal> _preview = const [];
 
   DistressedFilter _filter = const DistressedFilter();
   bool _loading = true;
@@ -64,6 +67,7 @@ class _DistressedDealsPageState extends ConsumerState<DistressedDealsPage> {
       if (!mounted) return;
       setState(() {
         _entitled = result.entitled;
+        _preview = result.previewListings;
         _deals
           ..clear()
           ..addAll(result.listings);
@@ -122,7 +126,23 @@ class _DistressedDealsPageState extends ConsumerState<DistressedDealsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Distressed Deals')),
+      appBar: AppBar(
+        title: const Text('Distressed Deals'),
+        actions: [
+          if (_entitled) ...[
+            IconButton(
+              tooltip: 'Auction calendar',
+              icon: const Icon(Icons.event_outlined),
+              onPressed: () => context.push('/profile/distressed-calendar'),
+            ),
+            IconButton(
+              tooltip: 'My deal tracker',
+              icon: const Icon(Icons.work_outline),
+              onPressed: () => context.push('/profile/distressed-tracker'),
+            ),
+          ],
+        ],
+      ),
       body: RefreshIndicator(onRefresh: _load, child: _buildBody()),
     );
   }
@@ -165,7 +185,11 @@ class _DistressedDealsPageState extends ConsumerState<DistressedDealsPage> {
       );
     }
     if (!_entitled) {
-      return _UpgradeLock(onUpgrade: Env.storeBuild ? null : _openPricing);
+      return _UpgradeLock(
+        onUpgrade: Env.storeBuild ? null : _openPricing,
+        preview: _preview,
+        totalCount: _totalCount,
+      );
     }
 
     return CustomScrollView(
@@ -177,6 +201,12 @@ class _DistressedDealsPageState extends ConsumerState<DistressedDealsPage> {
             totalCount: _totalCount,
             newThisWeek: _newThisWeek,
             onChanged: _applyFilter,
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: DistressedDisclaimer(),
           ),
         ),
         if (_deals.isEmpty)
@@ -318,6 +348,10 @@ class _FilterSection extends StatelessWidget {
               ),
             ],
           ),
+        ),
+        SavedSearchesBar(
+          filter: filter,
+          onApply: onChanged,
         ),
       ],
     );
@@ -632,9 +666,15 @@ class _FilterSheetState extends State<_FilterSheet> {
 }
 
 class _UpgradeLock extends StatelessWidget {
-  const _UpgradeLock({required this.onUpgrade});
+  const _UpgradeLock({
+    required this.onUpgrade,
+    this.preview = const [],
+    this.totalCount = 0,
+  });
 
   final VoidCallback? onUpgrade;
+  final List<DistressedDeal> preview;
+  final int totalCount;
 
   @override
   Widget build(BuildContext context) {
@@ -675,6 +715,35 @@ class _UpgradeLock extends StatelessWidget {
           style: TextStyle(color: AppColors.textSecondary, height: 1.4),
         ),
         const SizedBox(height: 24),
+        if (preview.isNotEmpty) ...[
+          Text(
+            totalCount > 0
+                ? 'Latest deals ($totalCount live right now)'
+                : 'Latest deals',
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final p in preview)
+            Card(
+              child: ListTile(
+                title: Text(
+                  [p.city, p.province].where((s) => (s ?? '').isNotEmpty).join(', '),
+                ),
+                subtitle: const Text('Details unlock with a plan'),
+                trailing: Text(
+                  Fmt.compactMoney(p.askingPrice),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+        ],
         if (onUpgrade != null)
           FilledButton.icon(
             onPressed: onUpgrade,

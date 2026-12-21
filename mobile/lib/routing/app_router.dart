@@ -16,6 +16,8 @@ import '../features/dashboard/dashboard_page.dart';
 import '../features/distressed/presentation/distressed_deals_page.dart';
 import '../features/distressed/presentation/distressed_deal_detail_page.dart';
 import '../features/distressed/presentation/distressed_alerts_page.dart';
+import '../features/distressed/presentation/distressed_tracker_page.dart';
+import '../features/distressed/presentation/distressed_calendar_page.dart';
 import '../features/documents/presentation/documents_page.dart';
 import '../features/finance/presentation/home_loan_applications_page.dart';
 import '../features/finance/presentation/home_loan_apply_page.dart';
@@ -426,6 +428,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                         ),
                       ),
                     ],
+                  ),
+                  GoRoute(
+                    path: 'distressed-tracker',
+                    parentNavigatorKey: _rootKey,
+                    builder: (_, __) => const DistressedTrackerPage(),
+                  ),
+                  GoRoute(
+                    path: 'distressed-calendar',
+                    parentNavigatorKey: _rootKey,
+                    builder: (_, __) => const DistressedCalendarPage(),
                   ),
                   GoRoute(
                     path: 'prequalify',

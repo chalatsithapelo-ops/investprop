@@ -33,6 +33,7 @@ class DistressedDeal {
     required this.createdAt,
     this.priceDropPct,
     this.previousPrice,
+    this.daysOnMarket,
   });
 
   final int id;
@@ -62,6 +63,7 @@ class DistressedDeal {
   final DateTime? createdAt;
   final double? priceDropPct; // recent drop from a prior higher asking price
   final double? previousPrice;
+  final int? daysOnMarket;
 
   bool get hasGrade => (aiGrade ?? '').isNotEmpty;
 
@@ -144,6 +146,9 @@ class DistressedDeal {
       previousPrice: json['previousPrice'] == null
           ? null
           : asDouble(json['previousPrice']),
+      daysOnMarket: json['daysOnMarket'] == null
+          ? null
+          : asInt(json['daysOnMarket']),
     );
   }
 }
@@ -158,10 +163,12 @@ class DistressedDealsResult {
     required this.totalPages,
     required this.currentPage,
     required this.newThisWeek,
+    this.previewListings = const [],
   });
 
   final bool entitled;
   final List<DistressedDeal> listings;
+  final List<DistressedDeal> previewListings;
   final int totalCount;
   final int totalPages;
   final int currentPage;
@@ -178,6 +185,15 @@ class DistressedDealsResult {
     return DistressedDealsResult(
       entitled: json['entitled'] == true,
       listings: listings,
+      previewListings: json['previewListings'] is List
+          ? (json['previewListings'] as List)
+                .whereType<Map>()
+                .map(
+                  (e) =>
+                      DistressedDeal.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .toList()
+          : const [],
       totalCount: asInt(json['totalCount']),
       totalPages: asInt(json['totalPages']),
       currentPage: json['currentPage'] == null ? 1 : asInt(json['currentPage']),

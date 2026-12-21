@@ -145,6 +145,13 @@ function DistressedFinderPage() {
     ...trpc.getDistressedSources.queryOptions({ authToken: authToken ?? '' }),
     enabled: !!authToken && tab === 'sources',
   });
+  const healthQuery = useQuery({
+    ...trpc.getDistressedSourceHealth.queryOptions({ authToken: authToken ?? '' }),
+    enabled: !!authToken && tab === 'sources',
+    retry: false,
+  });
+  const healthBySource = new Map<string, any>(((healthQuery.data as any)?.sources ?? []).map((h: any) => [h.source, h]));
+  const healthSummary = (healthQuery.data as any)?.summary as { healthy: number; degraded: number; down: number } | undefined;
 
   const scrapeMutation = useMutation(
     trpc.triggerDistressedScrape.mutationOptions({
@@ -802,6 +809,13 @@ function DistressedFinderPage() {
           <div className="space-y-4">
             <div className="rounded-xl border border-navy-800/50 bg-navy-900/50 p-6">
               <h2 className="mb-2 text-lg font-semibold text-gray-900">Data Sources</h2>
+              {healthSummary && (
+                <div className="mb-3 flex flex-wrap gap-2 text-xs font-semibold">
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-emerald-700">{healthSummary.healthy} healthy</span>
+                  <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-700">{healthSummary.degraded} degraded</span>
+                  <span className="rounded-full bg-red-100 px-2.5 py-1 text-red-700">{healthSummary.down} down</span>
+                </div>
+              )}
               <p className="mb-4 text-sm text-gray-500">
                 The scraper checks these South African property &amp; accommodation websites automatically.
                 Sites marked with <Lock size={12} className="inline text-gold-600" /> require login credentials to access full listings.
@@ -818,6 +832,20 @@ function DistressedFinderPage() {
                         <div className="flex items-center gap-2">
                           <h3 className="font-medium text-gray-900">{s.name}</h3>
                           <span className="rounded bg-navy-700 px-1.5 py-0.5 text-xs text-gray-500">{s.type}</span>
+                          {healthBySource.get(s.id) && (
+                            <span
+                              title={healthBySource.get(s.id).lastError ?? `Avg ${healthBySource.get(s.id).avgFound} found per run`}
+                              className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
+                                healthBySource.get(s.id).health === 'HEALTHY'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : healthBySource.get(s.id).health === 'DEGRADED'
+                                    ? 'bg-amber-100 text-amber-700'
+                                    : 'bg-red-100 text-red-700'
+                              }`}
+                            >
+                              {healthBySource.get(s.id).health}
+                            </span>
+                          )}
                         </div>
                         <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-600 hover:underline">{s.url}</a>
                       </div>

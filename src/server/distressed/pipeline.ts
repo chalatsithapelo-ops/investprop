@@ -15,6 +15,7 @@ import { db } from "~/server/db";
 import { runFullScrape } from "~/server/scrapers/distressed-property-scraper";
 import { screenBatchCore, runDedupCore, runRemindersCore } from "~/server/trpc/procedures/distressed-ai";
 import { runSubscriberAlertsCore } from "~/server/trpc/procedures/distressed-alerts";
+import { geocodeListingsBatch } from "~/server/distressed/geocode";
 
 export interface DistressedPipelineSummary {
   startedAt: string;
@@ -24,6 +25,7 @@ export interface DistressedPipelineSummary {
   grade?: { screened: number; failed: number; attempted: number };
   dedup?: { groupsFound: number; listingsGrouped: number; totalListings: number };
   reminders?: { auctionReminders: number; priceDropAlerts: number; watchedScanned: number };
+  geocode?: { resolved: number; skipped: number; lookups: number };
   alerts?: { subscribersChecked: number; matchedSubscribers: number; totalMatches: number; emailsSent: number };
   errors: string[];
 }
@@ -67,6 +69,13 @@ export async function runDistressedPipeline(opts?: {
     summary.dedup = await runDedupCore();
   } catch (e) {
     errors.push(`dedup: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  // 3b. Suburb-level map coordinates (best effort)
+  try {
+    summary.geocode = await geocodeListingsBatch(25);
+  } catch (e) {
+    errors.push(`geocode: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   // 4. Watchlist reminders (auction + price drops)

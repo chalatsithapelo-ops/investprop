@@ -168,6 +168,18 @@ import { requestReferralIntro, getReferralPartners, upsertReferralPartner, getRe
 import { previewPrequalification, submitPrequalification, getMyPrequalifications } from "~/server/trpc/procedures/prequalification";
 import { submitHomeLoanApplication, getMyHomeLoanApplications, withdrawHomeLoanApplication, acceptHomeLoanOffer, getHomeLoanApplicationsAdmin, updateHomeLoanApplicationAdmin, getOriginatorApplications, originatorAcknowledgeApplication, originatorSubmitOffers, markHomeLoanCommissionReceived } from "~/server/trpc/procedures/home-loan-application";
 import { getSubscriberDistressedDeals, getSubscriberDistressedDetail, screenSubscriberDistressedDeal, getSubscriberDistressedMarketAnalysis } from "~/server/trpc/procedures/distressed-subscriber";
+import {
+  getMyDistressedSavedSearches,
+  saveDistressedSearch,
+  deleteDistressedSearch,
+  getMyDistressedTrackedDeals,
+  getMyDistressedTrackedDeal,
+  upsertDistressedTrackedDeal,
+  removeDistressedTrackedDeal,
+  getDistressedAuctionCalendar,
+  assessSubscriberDistressedPhoto,
+  getDistressedSourceHealth,
+} from "~/server/trpc/procedures/distressed-extras";
 import { getAnonymisedMarketData } from "~/server/trpc/procedures/market-data";
 // Development management — progress, cost report, approvals, units, lifecycle, appraisal
 import {
@@ -693,6 +705,16 @@ export const appRouter = createTRPCRouter({
   getSubscriberDistressedDetail,
   screenSubscriberDistressedDeal,
   getSubscriberDistressedMarketAnalysis,
+  getMyDistressedSavedSearches,
+  saveDistressedSearch,
+  deleteDistressedSearch,
+  getMyDistressedTrackedDeals,
+  getMyDistressedTrackedDeal,
+  upsertDistressedTrackedDeal,
+  removeDistressedTrackedDeal,
+  getDistressedAuctionCalendar,
+  assessSubscriberDistressedPhoto,
+  getDistressedSourceHealth,
   requestReferralIntro,
   getReferralPartners,
   upsertReferralPartner,

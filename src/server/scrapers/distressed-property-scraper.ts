@@ -73,7 +73,7 @@ interface ScrapeResult {
 // ─── Configuration ───────────────────────────────────────────────
 
 const TARGET_PROVINCE = "Gauteng";
-const MAX_PRICE = 450_000;
+const MAX_PRICE = Number(process.env.DISTRESSED_MAX_PRICE) > 0 ? Number(process.env.DISTRESSED_MAX_PRICE) : 450_000;
 
 const GAUTENG_CITIES = [
   "Johannesburg", "Pretoria", "Tshwane", "Centurion", "Midrand",

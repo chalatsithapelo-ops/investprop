@@ -416,6 +416,72 @@ interface PeerRow {
   createdAt: Date;
 }
 
+/** Listing-quality and scam-risk flags (deterministic; shown alongside the auction checklist). */
+function buildQualityFlags(subject: {
+  imageUrl: string | null;
+  address: string | null;
+  suburb: string | null;
+  floorSize: number | null;
+  erfSize: number | null;
+  askingPrice: number;
+  createdAt: Date;
+  priceHistory: { askingPrice: number }[];
+  sourceCount: number;
+}): AuctionRiskItem[] {
+  const items: AuctionRiskItem[] = [];
+  if (!subject.imageUrl) {
+    items.push({
+      label: "No photo",
+      severity: "ATTENTION",
+      detail: "The listing has no photo, so condition cannot be checked. Treat the renovation estimate as a guess until you view it.",
+    });
+  }
+  if (!subject.address && !subject.suburb) {
+    items.push({
+      label: "Location unclear",
+      severity: "ATTENTION",
+      detail: "No street address or suburb was published. Confirm the exact property and title before spending time or money.",
+    });
+  }
+  if (!(subject.floorSize && subject.floorSize > 0) && !(subject.erfSize && subject.erfSize > 0)) {
+    items.push({
+      label: "No size information",
+      severity: "INFO",
+      detail: "No floor or stand size, so the area benchmark value cannot be calculated for this listing.",
+    });
+  }
+  const h = subject.priceHistory ?? [];
+  let reversals = 0;
+  for (let i = 2; i < h.length; i++) {
+    const a = h[i - 1]!.askingPrice - h[i - 2]!.askingPrice;
+    const b = h[i]!.askingPrice - h[i - 1]!.askingPrice;
+    if ((a < 0 && b > 0) || (a > 0 && b < 0)) reversals++;
+  }
+  if (reversals >= 2) {
+    items.push({
+      label: "Price keeps changing",
+      severity: "ATTENTION",
+      detail: "The asking price has gone up and down several times. Check the source directly before relying on this price.",
+    });
+  }
+  const days = Math.round((Date.now() - subject.createdAt.getTime()) / 86_400_000);
+  if (days > 120) {
+    items.push({
+      label: "Long on the market",
+      severity: "ATTENTION",
+      detail: `First seen about ${days} days ago. Long exposure can mean hidden problems, a wrong price, or a seller who may accept a lower offer.`,
+    });
+  }
+  if (subject.sourceCount > 1) {
+    items.push({
+      label: `Listed on ${subject.sourceCount} sources`,
+      severity: "INFO",
+      detail: "The same property appears on several sources. Compare them: differences in price or details are worth asking about.",
+    });
+  }
+  return items;
+}
+
 /**
  * Picks the tightest geographic level (suburb → city → province) that yields at
  * least MIN_COMPS peers of the same property type and sane price band.
@@ -523,6 +589,9 @@ export async function computeDistressedMarketAnalysis(
       auctionType: true,
       noReserve: true,
       caseNumber: true,
+      imageUrl: true,
+      address: true,
+      dedupGroupId: true,
       priceHistory: { orderBy: { recordedAt: "asc" }, select: { askingPrice: true, recordedAt: true } },
     },
   })) as (PeerRow & {
@@ -533,10 +602,17 @@ export async function computeDistressedMarketAnalysis(
     auctionType: string | null;
     noReserve: boolean;
     caseNumber: string | null;
+    imageUrl: string | null;
+    address: string | null;
+    dedupGroupId: string | null;
     priceHistory: { askingPrice: number; recordedAt: Date }[];
   }) | null;
 
   if (!subject) return null;
+
+  const sourceCount = subject.dedupGroupId
+    ? await db.distressedListing.count({ where: { dedupGroupId: subject.dedupGroupId } })
+    : 1;
 
   const subjectPpsm = pricePerSqm(subject.askingPrice, subject.floorSize, subject.erfSize);
 
@@ -587,7 +663,7 @@ export async function computeDistressedMarketAnalysis(
     activity: computeActivity(subject),
     projections: { arv: null, assumptions: PROJECTION_ASSUMPTIONS, flip: null, rental: null },
     maxBid: null,
-    auctionRisk: buildAuctionRisk(subject),
+    auctionRisk: [...buildAuctionRisk(subject), ...buildQualityFlags({ ...subject, sourceCount })],
     signals: [],
     verdict: { score: 0, label: "Fair", rationale: "", factors: [] },
   };
@@ -610,6 +686,15 @@ export async function computeDistressedMarketAnalysis(
   baseAnalysis.area.medianAskingPrice = medianAskingPrice;
   baseAnalysis.area.medianPricePerSqm = medianPpsm;
   baseAnalysis.area.priceRange = priceRange;
+
+  if (medianAskingPrice && subject.askingPrice < medianAskingPrice * 0.45) {
+    baseAnalysis.auctionRisk.push({
+      label: "Priced far below the area",
+      severity: "WARNING",
+      detail:
+        "The asking price is less than 45% of the area median. That can be a bargain, a pricing error, a scam, or a property with serious defects. Verify the title, the owner and the condition before paying anything.",
+    });
+  }
 
   // Positioning
   const vsMedian = medianAskingPrice ? pctDelta(subject.askingPrice, medianAskingPrice) : null;

@@ -86,7 +86,29 @@ export const getSubscriberDistressedDeals = baseProcedure
     const user = await getAuthenticatedUser(input.authToken);
     const entitled = await userHasFeature(user.id, user.role, "DISTRESSED_FULL_ACCESS");
     if (!entitled) {
-      return { entitled: false as const, listings: [], totalCount: 0, totalPages: 0, currentPage: 1, newThisWeek: 0 };
+      // Teaser only: newest three listings with no grade, source or street address.
+      const [previewRows, total] = await Promise.all([
+        db.distressedListing.findMany({
+          where: { status: { in: ["ACTIVE", "WATCHED"] } },
+          orderBy: { createdAt: "desc" },
+          take: 3,
+          select: { id: true, title: true, propertyType: true, city: true, province: true, askingPrice: true, imageUrl: true, createdAt: true },
+        }),
+        db.distressedListing.count({ where: { status: { in: ["ACTIVE", "WATCHED"] } } }),
+      ]);
+      const previewListings = previewRows.map((p) => ({
+        ...p,
+        daysOnMarket: Math.max(0, Math.round((Date.now() - p.createdAt.getTime()) / 86_400_000)),
+      }));
+      return {
+        entitled: false as const,
+        listings: [],
+        previewListings,
+        totalCount: total,
+        totalPages: 0,
+        currentPage: 1,
+        newThisWeek: 0,
+      };
     }
 
     const where: any = { status: { in: ["ACTIVE", "WATCHED"] } };
@@ -142,11 +164,13 @@ export const getSubscriberDistressedDeals = baseProcedure
     const annotated = listings.map((l) => ({
       ...l,
       ...computePriceDrop(historyByListing.get(l.id) ?? [], l.askingPrice),
+      daysOnMarket: Math.max(0, Math.round((Date.now() - l.createdAt.getTime()) / 86_400_000)),
     }));
 
     return {
       entitled: true as const,
       listings: annotated,
+      previewListings: [],
       totalCount,
       totalPages,
       currentPage: input.page,

@@ -100,6 +100,21 @@ class DistressedDealCard extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                            if (deal.daysOnMarket != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  deal.daysOnMarket == 0
+                                      ? 'Listed today'
+                                      : '${deal.daysOnMarket} days on market',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: deal.daysOnMarket! > 120
+                                        ? AppColors.danger
+                                        : AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),

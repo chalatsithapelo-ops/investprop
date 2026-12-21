@@ -31,6 +31,12 @@ import { Navbar } from "~/components/Navbar";
 import { useTRPC, useTRPCClient } from "~/trpc/react";
 import { useAuthStore } from "~/stores/authStore";
 import toast from "react-hot-toast";
+import {
+  DistressedDisclaimer,
+  SavedSearchesBar,
+  TrackDealPanel,
+  PhotoCheckPanel,
+} from "~/components/distressed/DealWorkflow";
 
 export const Route = createFileRoute("/distressed-deals/browse/")({
   component: SubscriberBrowsePage,
@@ -133,6 +139,33 @@ function SubscriberBrowsePage() {
             Browse every AI-graded sheriff sale, bank repossession and auction listing in one place.
             Upgrade to Pro or DistressedDeals SA to unlock full access.
           </p>
+          {Array.isArray(data.previewListings) && data.previewListings.length > 0 && (
+            <div className="mt-8 text-left">
+              <p className="text-sm font-semibold text-gray-700">
+                Latest deals{data.totalCount ? ` (${data.totalCount} live right now)` : ""}
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                {data.previewListings.map((p: any) => (
+                  <div key={p.id} className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                    <div className="h-24 w-full bg-gray-100">
+                      {p.imageUrl ? (
+                        <img src={p.imageUrl} alt="" className="h-full w-full object-cover blur-[2px]" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-gray-300">
+                          <Gavel size={24} />
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3">
+                      <div className="text-xs text-gray-500">{[p.city, p.province].filter(Boolean).join(", ")}</div>
+                      <div className="font-bold text-gray-900">{ZAR(p.askingPrice)}</div>
+                      <div className="text-xs text-gray-400">Details unlock with a plan</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="mt-6 flex items-center justify-center gap-3">
             <Link
               to="/pricing"
@@ -179,6 +212,18 @@ function SubscriberBrowsePage() {
               </span>
             )}
             <Link
+              to="/distressed-deals/tracker"
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              My tracker
+            </Link>
+            <Link
+              to="/distressed-deals/calendar"
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Auction calendar
+            </Link>
+            <Link
               to="/distressed-alerts"
               className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
             >
@@ -186,6 +231,20 @@ function SubscriberBrowsePage() {
             </Link>
           </div>
         </div>
+
+        <SavedSearchesBar
+          authToken={authToken ?? ""}
+          filters={{ province, propertyType, maxPrice, minDiscountPct, minAIGrade }}
+          onApply={(f) => {
+            setPage(1);
+            setProvince(f.province);
+            setPropertyType(f.propertyType);
+            setMaxPrice(f.maxPrice);
+            setMinDiscountPct(f.minDiscountPct);
+            setMinAIGrade(f.minAIGrade);
+          }}
+        />
+        <DistressedDisclaimer />
 
         {/* Filters */}
         <div className="mt-6 grid grid-cols-2 gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-3 lg:grid-cols-7">
@@ -313,6 +372,11 @@ function SubscriberBrowsePage() {
                       <div className="text-lg font-bold text-gray-900">{ZAR(l.askingPrice)}</div>
                       {l.marketValue ? (
                         <div className="text-xs text-gray-500">Market est. {ZAR(l.marketValue)}</div>
+                      ) : null}
+                      {l.daysOnMarket != null ? (
+                        <div className={`text-xs ${l.daysOnMarket > 120 ? "text-red-600" : "text-gray-400"}`}>
+                          {l.daysOnMarket === 0 ? "Listed today" : `${l.daysOnMarket} days on market`}
+                        </div>
                       ) : null}
                     </div>
                   </div>
@@ -501,6 +565,9 @@ function DealDetailModal({
                 data={marketQuery.data as any}
                 isLoading={marketQuery.isLoading}
               />
+
+              <PhotoCheckPanel authToken={authToken} listing={l} />
+              <TrackDealPanel authToken={authToken} listing={l} />
 
               {l.description ? (
                 <p className="mt-5 whitespace-pre-line text-sm text-gray-600">{l.description}</p>

@@ -10,6 +10,7 @@ import '../../../widgets/async_value_widget.dart';
 import '../data/distressed_repository.dart';
 import '../domain/distressed_deal.dart';
 import 'distressed_deal_card.dart';
+import 'distressed_workflow_widgets.dart';
 
 class DistressedDealDetailPage extends ConsumerStatefulWidget {
   const DistressedDealDetailPage({super.key, required this.listingId});
@@ -162,6 +163,12 @@ class _DetailBody extends StatelessWidget {
               _AICard(detail: detail, grading: grading, onGrade: onGrade),
               const SizedBox(height: 20),
               _MarketAnalysisCard(listingId: deal.id),
+              const SizedBox(height: 20),
+              PhotoCheckCard(deal: deal),
+              const SizedBox(height: 12),
+              TrackDealCard(deal: deal),
+              const SizedBox(height: 12),
+              const DistressedDisclaimer(),
               if ((detail.description ?? '').isNotEmpty) ...[
                 const SizedBox(height: 20),
                 const _SectionTitle('Description'),
