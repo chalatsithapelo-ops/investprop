@@ -87,6 +87,10 @@ String? _navPath(String page, int? id) {
     case 'distressedDeals':
     case 'distressedFinder':
       return '/profile/distressed';
+    case 'distressedTracker':
+      return '/profile/distressed-tracker';
+    case 'distressedCalendar':
+      return '/profile/distressed-calendar';
     case 'distressedAlerts':
       return '/profile/deal-alerts';
     case 'landPartnership':

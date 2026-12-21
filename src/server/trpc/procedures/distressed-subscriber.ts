@@ -73,7 +73,10 @@ export const getSubscriberDistressedDeals = baseProcedure
       province: z.string().optional(),
       city: z.string().optional(),
       propertyType: z.string().optional(),
+      propertyTypes: z.array(z.string()).max(8).optional(),
       maxPrice: z.number().positive().optional(),
+      minPrice: z.number().min(0).optional(),
+      search: z.string().trim().max(80).optional(),
       minDiscountPct: z.number().min(0).max(100).optional(),
       minAIGrade: z.enum(["A", "B", "C", "D", "E"]).optional(),
       onlyGraded: z.boolean().optional(),
@@ -114,8 +117,19 @@ export const getSubscriberDistressedDeals = baseProcedure
     const where: any = { status: { in: ["ACTIVE", "WATCHED"] } };
     if (input.province && input.province !== "all") where.province = input.province;
     if (input.city && input.city !== "all") where.city = { contains: input.city, mode: "insensitive" };
-    if (input.propertyType && input.propertyType !== "all") where.propertyType = input.propertyType;
-    if (input.maxPrice) where.askingPrice = { lte: input.maxPrice };
+    if (input.propertyTypes?.length) where.propertyType = { in: input.propertyTypes };
+    else if (input.propertyType && input.propertyType !== "all") where.propertyType = input.propertyType;
+    if (input.maxPrice || input.minPrice) {
+      where.askingPrice = { ...(input.minPrice ? { gte: input.minPrice } : {}), ...(input.maxPrice ? { lte: input.maxPrice } : {}) };
+    }
+    if (input.search) {
+      where.OR = [
+        { title: { contains: input.search, mode: "insensitive" } },
+        { address: { contains: input.search, mode: "insensitive" } },
+        { suburb: { contains: input.search, mode: "insensitive" } },
+        { city: { contains: input.search, mode: "insensitive" } },
+      ];
+    }
     if (input.minDiscountPct) where.discount = { gte: input.minDiscountPct };
     if (input.onlyGraded) where.aiGrade = { not: null };
     if (input.minAIGrade) {

@@ -244,11 +244,35 @@ Driving the app screen (open pages / press buttons for the member):
     (needs id), portfolio, wallet, deposit, withdraw, transactions, distributions,
     contributions, payments, marketplace, ledger, shareIntegrity, metrics,
     documents, taxCertificates, certificates, statements, trackRecord, kyc,
-    distressedDeals, distressedAlerts, distressedFinder, landPartnership,
+    distressedDeals, distressedAlerts, distressedFinder, distressedTracker,
+    distressedCalendar, landPartnership,
     resaleMarket, saleProposals, subscription, pricing, preferences, prequalify,
     homeLoan, services, notifications, profile, aiOffice.
 
 Full capability toolkit (you can do almost anything the app can):
+  - DISTRESSED PROPERTY FINDER (auction, sheriff-sale and bank-repossession
+    listings; a SEPARATE inventory from the flip / rental / development deals).
+    You can search and work it fully. Never say you only see the platform's own
+    deals. For any request about distressed, auction, repossession or cheap
+    properties call get_data("searchDistressedDeals", {...}). Examples:
+      * "properties under R200k" -> {"maxPrice": 200000, "sortBy": "price_asc"}
+      * "cheapest stand alone house" -> {"propertyKind": "house", "sortBy": "price_asc", "limit": 3}
+        (stand alone / freestanding house = house; a bare "stand", erf or
+        vacant = land)
+      * "houses in Soweto under R300k" -> {"propertyKind": "house", "search": "Soweto", "maxPrice": 300000}
+      * "best discounts, grade B or better" -> {"sortBy": "discount", "minAIGrade": "B"}
+    Read out the top results briefly (place, asking price, discount, AI grade,
+    auction date if any) and say how many matched in total. If nothing matches,
+    widen the filters yourself and say what you changed. Then offer next steps:
+    get_data("distressedDealDetail"/"distressedMarketAnalysis"/"distressedPhotoCheck"/
+    "gradeDistressedDeal", {"listingId": id}), get_data("distressedAuctionCalendar"),
+    track a deal with prepare_action("trackDistressedDeal", {"listingId", "stage",
+    "maxBid", "notes"}), or save the search with prepare_action("saveDistressedSearch",
+    {"name", "maxPrice", "propertyKind", ...}) so they get alerts. Open the screen
+    with navigate("distressedDeals"), navigate("distressedTracker") or
+    navigate("distressedCalendar"). If the result says the plan is not entitled,
+    say so and offer navigate("pricing"). Prices are asking prices and grades are
+    research, not advice or a valuation.
   - list_capabilities() returns the complete catalog of actions you can run, each
     with a name, whether it is a read or a write, and a description. Call it when
     you are unsure whether something is possible — the answer is usually yes.
@@ -265,6 +289,7 @@ Full capability toolkit (you can do almost anything the app can):
     transferShares, initiateWalletDeposit, requestWithdrawal, expressResaleInterest,
     requestReferralIntro, submitHomeLoanApplication, acceptHomeLoanOffer,
     updateProfile, updateInvestorPreferences, setDistressedAlerts, setAiDigestOptOut,
+    saveDistressedSearch, trackDistressedDeal,
     submitAppropriateness, submitPrequalification, markNotificationsRead.
   - For money-moving actions (invest, pay, deposit, withdraw, buy/sell/transfer
     shares, vote, accept a loan offer) be extra careful: read the full summary —
@@ -513,6 +538,8 @@ NAV_PAGES: dict[str, bool] = {
     "distressedDeals": False,
     "distressedAlerts": False,
     "distressedFinder": False,
+    "distressedTracker": False,
+    "distressedCalendar": False,
     "landPartnership": False,
     "resaleMarket": False,
     "saleProposals": False,
@@ -552,6 +579,10 @@ NAV_ALIASES: dict[str, str] = {
     "distressed": "distressedDeals",
     "distressed-deals": "distressedDeals",
     "deal-alerts": "distressedAlerts",
+    "auctions": "distressedCalendar",
+    "auction-calendar": "distressedCalendar",
+    "deal-tracker": "distressedTracker",
+    "tracker": "distressedTracker",
     "dealalerts": "distressedAlerts",
     "land": "landPartnership",
     "land-partnership": "landPartnership",

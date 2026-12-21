@@ -88,6 +88,40 @@ function write<A>(
 
 const empty = z.object({});
 
+/** Property kinds a member says out loud, mapped to the stored DistressedListing.propertyType values. */
+const DISTRESSED_KINDS = {
+  house: ["HOUSE", "RESIDENTIAL"],
+  land: ["VACANT LAND"],
+  commercial: ["COMMERCIAL", "OFFICE", "INDUSTRIAL"],
+  student: ["STUDENT"],
+} as const;
+
+/** Short voice-friendly projection of a listing so results stay inside the model's size budget. */
+function compactDeal(l: Record<string, any>) {
+  return {
+    id: l.id,
+    title: l.title,
+    type: l.propertyType,
+    suburb: l.suburb,
+    city: l.city,
+    province: l.province,
+    askingPrice: l.askingPrice,
+    marketValue: l.marketValue ?? null,
+    discountPct: l.discount != null ? Math.round(l.discount) : null,
+    aiGrade: l.aiGrade ?? null,
+    bedrooms: l.bedrooms ?? null,
+    bathrooms: l.bathrooms ?? null,
+    sizeM2: l.floorSize ?? l.erfSize ?? null,
+    auctionDate: l.auctionDate ?? null,
+    auctionType: l.auctionType ?? null,
+    daysOnMarket: l.daysOnMarket ?? null,
+    priceDropPct: l.priceDropPct ?? null,
+    source: l.source,
+  };
+}
+
+const distressedStages = ["INTERESTED", "VIEWING", "DUE_DILIGENCE", "BID_PLACED", "WON", "LOST", "PASSED"] as const;
+
 const preferencesSchema = z.object({
   preferredPropertyTypes: z.array(z.string()).optional(),
   minInvestment: z.number().min(0).optional(),
@@ -185,6 +219,129 @@ export const ACTION_REGISTRY: Record<string, AnyEntry> = {
     empty, (c, t) => c.getMyContributions({ authToken: t })),
   myDistressedAlerts: read("The member's distressed-property alert subscription.",
     empty, (c, t) => c.getMyDistressedAlerts({ authToken: t })),
+  searchDistressedDeals: read(
+    "SEARCH the Distressed Property Finder (auction, sheriff-sale and bank-repossession listings, separate from the flip/rental/development deals). Use it for any request like 'properties under R200k', 'cheapest freestanding house', 'houses in Soweto', 'best discounts'. Filters: maxPrice/minPrice (rand), propertyKind (house|land|commercial|student; 'stand alone/freestanding house' = house, 'stand/erf/vacant' = land), province, city, search (free text matched on title, address, suburb, city), minDiscountPct, minAIGrade (A best..E), sortBy (price_asc = cheapest first, discount = biggest discount, ai_grade = best grade, newest), limit (1-10, default 5). Returns totalCount and the top listings; read out price, place and grade, offer details, and open the full screen with navigate if they want to browse.",
+    z.object({
+      maxPrice: z.number().positive().optional(),
+      minPrice: z.number().min(0).optional(),
+      propertyKind: z.enum(["house", "land", "commercial", "student"]).optional(),
+      province: z.string().optional(),
+      city: z.string().optional(),
+      search: z.string().max(80).optional(),
+      minDiscountPct: z.number().min(0).max(100).optional(),
+      minAIGrade: z.enum(["A", "B", "C", "D", "E"]).optional(),
+      sortBy: z.enum(["newest", "discount", "price_asc", "ai_grade"]).optional(),
+      limit: z.number().int().min(1).max(10).optional(),
+    }),
+    async (c, t, a) => {
+      const res = (await c.getSubscriberDistressedDeals({
+        authToken: t,
+        maxPrice: a.maxPrice,
+        minPrice: a.minPrice,
+        propertyTypes: a.propertyKind ? [...DISTRESSED_KINDS[a.propertyKind]] : undefined,
+        province: a.province,
+        city: a.city,
+        search: a.search,
+        minDiscountPct: a.minDiscountPct,
+        minAIGrade: a.minAIGrade,
+        sortBy: a.sortBy ?? "newest",
+        limit: a.limit ?? 5,
+        page: 1,
+      })) as any;
+      if (res.entitled === false) {
+        return {
+          entitled: false,
+          note: "The member's plan does not include the Distressed Property Finder. Tell them it needs a Pro, Enterprise or DistressedDeals SA plan and offer to open the pricing page.",
+          liveListings: res.totalCount,
+        };
+      }
+      return {
+        totalCount: res.totalCount,
+        shown: res.listings.length,
+        listings: (res.listings as Array<Record<string, any>>).map(compactDeal),
+        note: res.totalCount === 0
+          ? "Nothing matches. Widen the filters (higher price, drop the property kind, or try another province) and say what you changed."
+          : "Prices are asking prices. Mention the AI grade and that it is research, not advice.",
+      };
+    }),
+  distressedDealDetail: read(
+    "Full detail of one Distressed Property Finder listing by id (price history, AI underwriting pros/cons/red flags, auction details, description).",
+    z.object({ listingId: z.number().int().positive() }),
+    async (c, t, a) => {
+      const d = (await c.getSubscriberDistressedDetail({ authToken: t, listingId: a.listingId })) as any;
+      return {
+        ...compactDeal(d),
+        address: d.address,
+        caseNumber: d.caseNumber,
+        auctionTime: d.auctionTime,
+        auctionVenue: d.auctionVenue,
+        noReserve: d.noReserve,
+        aiSummary: d.aiSummary,
+        aiUnderwriting: d.aiUnderwriting,
+        description: typeof d.description === "string" ? d.description.slice(0, 600) : null,
+        sourceUrl: d.sourceUrl,
+      };
+    }),
+  distressedMarketAnalysis: read(
+    "Market analysis of one distressed listing: verdict, benchmark value, margin of safety, max-bid guide, flip/rental projections and auction risks. Comparables are other listings' asking prices, not sold prices.",
+    z.object({ listingId: z.number().int().positive() }),
+    async (c, t, a) => {
+      const m = (await c.getSubscriberDistressedMarketAnalysis({ authToken: t, listingId: a.listingId })) as any;
+      return {
+        verdict: m.verdict ? { label: m.verdict.label, score: m.verdict.score, rationale: m.verdict.rationale } : null,
+        area: m.area,
+        valuation: m.valuation,
+        positioning: m.positioning,
+        trend: m.trend,
+        maxBid: m.maxBid,
+        projections: m.projections,
+        activity: m.activity,
+        auctionRisk: m.auctionRisk,
+        insufficientData: m.insufficientData,
+      };
+    }),
+  gradeDistressedDeal: read(
+    "Run (or fetch the cached) AI grade A-E for one distressed listing.",
+    z.object({ listingId: z.number().int().positive() }),
+    (c, t, a) => c.screenSubscriberDistressedDeal({ authToken: t, listingId: a.listingId })),
+  distressedPhotoCheck: read(
+    "AI condition check of a distressed listing's photo with a rough renovation cost range (screening guide only, not a quote).",
+    z.object({ listingId: z.number().int().positive() }),
+    (c, t, a) => c.assessSubscriberDistressedPhoto({ authToken: t, listingId: a.listingId })),
+  distressedAuctionCalendar: read(
+    "Upcoming distressed auctions and sheriff sales in date order (default next 90 days).",
+    z.object({ days: z.number().int().min(7).max(180).optional() }),
+    async (c, t, a) => {
+      const r = (await c.getDistressedAuctionCalendar({ authToken: t, days: a.days ?? 90 })) as any;
+      return {
+        count: r.auctions.length,
+        auctions: (r.auctions as Array<Record<string, any>>).slice(0, 12).map((x) => ({
+          ...compactDeal(x),
+          auctionTime: x.auctionTime,
+          venue: x.auctionVenue,
+          trackedStage: x.trackedStage,
+        })),
+      };
+    }),
+  mySavedDistressedSearches: read("The member's saved distressed-deal searches and whether their alerts are on.",
+    empty, (c, t) => c.getMyDistressedSavedSearches({ authToken: t })),
+  myTrackedDistressedDeals: read("The distressed deals the member is tracking, with stage, own max bid and notes.",
+    empty, async (c, t) => {
+      const r = (await c.getMyDistressedTrackedDeals({ authToken: t })) as any;
+      return {
+        deals: (r.deals as Array<Record<string, any>>).map((d) => ({
+          listingId: d.listingId,
+          stage: d.stage,
+          maxBid: d.maxBid,
+          notes: d.notes,
+          title: d.listing?.title,
+          city: d.listing?.city,
+          askingPrice: d.listing?.askingPrice,
+          aiGrade: d.listing?.aiGrade,
+          auctionDate: d.listing?.auctionDate,
+        })),
+      };
+    }),
   myDocuments: read("The member's legal documents.",
     empty, (c, t) => c.getMyDocuments({ authToken: t })),
   myPrequalifications: read("The member's saved home-loan prequalification results.",
@@ -302,6 +459,45 @@ export const ACTION_REGISTRY: Record<string, AnyEntry> = {
     }),
     (a) => `Update your distressed-deal alerts${a.active === false ? " (turn them off)" : ""}${a.maxPrice ? `, max price ${zar(a.maxPrice)}` : ""}.`,
     (c, t, a) => c.upsertDistressedAlerts({ authToken: t, ...a })),
+
+  saveDistressedSearch: write("low", "Save a named distressed-deal search with its own alerts (max 10 per member). Same filters as searchDistressedDeals (propertyKind: house|land|commercial|student).",
+    z.object({
+      name: z.string().trim().min(1).max(60),
+      maxPrice: z.number().positive().optional(),
+      propertyKind: z.enum(["house", "land", "commercial", "student"]).optional(),
+      provinces: z.array(z.string()).max(9).optional(),
+      cities: z.array(z.string()).max(20).optional(),
+      minDiscountPct: z.number().min(0).max(100).optional(),
+      minAIGrade: z.enum(["A", "B", "C", "D", "E"]).optional(),
+      alertsEnabled: z.boolean().optional(),
+    }),
+    (a) => `Save the distressed-deal search "${a.name}"${a.maxPrice ? ` under ${zar(a.maxPrice)}` : ""}${a.propertyKind ? ` for ${a.propertyKind}s` : ""}${a.alertsEnabled === false ? " with alerts off" : " and alert you to new matches"}.`,
+    (c, t, a) => c.saveDistressedSearch({
+      authToken: t,
+      name: a.name,
+      maxPrice: a.maxPrice ?? null,
+      propertyTypes: a.propertyKind ? [...DISTRESSED_KINDS[a.propertyKind]] : [],
+      provinces: a.provinces,
+      cities: a.cities,
+      minDiscountPct: a.minDiscountPct ?? null,
+      minAIGrade: a.minAIGrade ?? null,
+      alertsEnabled: a.alertsEnabled,
+    })),
+
+  trackDistressedDeal: write("low", "Add a distressed listing to the member's deal tracker, or update its stage, notes and personal max bid.",
+    z.object({
+      listingId: z.number().int().positive(),
+      stage: z.enum(distressedStages).optional(),
+      notes: z.string().max(4000).optional(),
+      maxBid: z.number().positive().optional(),
+    }),
+    (a) => `Track distressed listing ${a.listingId}${a.stage ? ` as ${a.stage.toLowerCase().replace("_", " ")}` : ""}${a.maxBid ? ` with your maximum bid at ${zar(a.maxBid)}` : ""}.`,
+    (c, t, a) => c.upsertDistressedTrackedDeal({ authToken: t, listingId: a.listingId, stage: a.stage, notes: a.notes, maxBid: a.maxBid })),
+
+  untrackDistressedDeal: write("low", "Remove a distressed listing from the member's deal tracker.",
+    z.object({ listingId: z.number().int().positive() }),
+    (a) => `Remove distressed listing ${a.listingId} from your deal tracker.`,
+    (c, t, a) => c.removeDistressedTrackedDeal({ authToken: t, listingId: a.listingId })),
 
   markNotificationsRead: write("low", "Mark all the member's notifications as read.",
     empty,
