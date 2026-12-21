@@ -256,9 +256,9 @@ export const ACTION_REGISTRY: Record<string, AnyEntry> = {
         };
       }
       let rows = res.listings as Array<Record<string, any>>;
-      // Scraped sources sometimes label vacant stands as residential; a house request must not return them.
+      // Scraped sources sometimes label stands and flats as residential; a house request must not return them.
       if (a.propertyKind === "house") {
-        rows = rows.filter((l) => !/vacant|\bstand\b|\berf\b|\bplot\b|\bland\b/i.test(`${l.title ?? ""}`)).slice(0, a.limit ?? 5);
+        rows = rows.filter((l) => !/vacant|\bstand\b|\berf\b|\bplot\b|\bland\b|apartment|\bflat\b|sectional|bachelor|\bunit\b|\broom\b/i.test(`${l.title ?? ""}`)).slice(0, a.limit ?? 5);
       }
       return {
         totalCount: res.totalCount,
