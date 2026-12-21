@@ -237,7 +237,7 @@ export const ACTION_REGISTRY: Record<string, AnyEntry> = {
       const res = (await c.getSubscriberDistressedDeals({
         authToken: t,
         maxPrice: a.maxPrice,
-        minPrice: a.minPrice,
+        minPrice: a.minPrice ?? 1000, // skips placeholder R0 "live auction" rows
         propertyTypes: a.propertyKind ? [...DISTRESSED_KINDS[a.propertyKind]] : undefined,
         province: a.province,
         city: a.city,
