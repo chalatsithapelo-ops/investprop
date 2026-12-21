@@ -20,7 +20,7 @@ import { Navbar } from '~/components/Navbar';
 import { useTRPC } from '~/trpc/react';
 import { useAuthStore } from '~/stores/authStore';
 
-const MANAGER_ROLES = ['DEVELOPMENT_MANAGER', 'PROJECT_MANAGER', 'PROPERTY_OWNER', 'OWNER'];
+const MANAGER_ROLES = ['ADMIN', 'DEVELOPMENT_MANAGER', 'PROJECT_MANAGER', 'COMPLIANCE_OFFICER'];
 
 const CATEGORY_ICONS: Record<string, any> = {
   'A': Landmark,
@@ -56,7 +56,7 @@ function FSCAReadinessPage() {
         <div className="mx-auto max-w-2xl px-4 py-16 text-center">
           <ShieldAlert className="mx-auto mb-4 text-red-600" size={48} />
           <h1 className="text-2xl font-bold text-gray-900">Access Restricted</h1>
-          <p className="mt-2 text-gray-500">Only managers can access the FSCA readiness assessment.</p>
+          <p className="mt-2 text-gray-500">Only compliance and management staff can access the FSCA readiness assessment.</p>
           <button onClick={() => navigate({ to: '/dashboard' })} className="mt-6 rounded-lg bg-gold-500 px-6 py-2 text-sm font-medium text-white hover:bg-gold-600">Back to Dashboard</button>
         </div>
       </div>

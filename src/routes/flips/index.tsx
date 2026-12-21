@@ -38,7 +38,7 @@ function FlipsPage() {
 
   if (!user || !authToken) return null;
 
-  const isManager = ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"].includes(user?.role ?? "");
+  const isManager = ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"].includes(user?.role ?? "");
 
   if (propertiesQuery.isLoading) {
     return (

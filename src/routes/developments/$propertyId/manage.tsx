@@ -149,7 +149,7 @@ function DevelopmentManagePage() {
     if (!user || !authToken) navigate({ to: "/login" });
   }, [user, authToken, hasHydrated]);
 
-  const isManager = ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"].includes(user?.role ?? "");
+  const isManager = ["ADMIN", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"].includes(user?.role ?? "");
 
   const propertyQuery = useQuery({
     ...trpc.getPropertyById.queryOptions({ propertyId: propId }),
