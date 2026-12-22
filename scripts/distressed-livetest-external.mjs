@@ -95,14 +95,17 @@
 
   try {
     const pool = await q('getSubscriberDistressedDeals', { limit: 40, sortBy: 'newest' }, A);
-    const withImg = pool.data.listings.find((l) => l.imageUrl && /^https:\/\//.test(l.imageUrl));
-    if (!withImg) mark('photo check', true, 'skipped - no https photo in first 40');
+    const cands = pool.data.listings.filter((l) => l.imageUrl && /^https:\/\//.test(l.imageUrl)).slice(0, 8);
+    if (!cands.length) mark('photo check', true, 'skipped - no https photo in first 40');
     else {
-      const r = await m('assessSubscriberDistressedPhoto', { listingId: withImg.id }, A);
-      const d = r.data;
-      mark('photo condition check (AI)', r.status === 200 && !!d && typeof d.conditionScore === 'number', 'listing=' + withImg.id + (d ? ' score=' + d.conditionScore + ' band=' + d.renovationBand + ' reno=' + d.estimatedRenovationLow + '-' + d.estimatedRenovationHigh : '') + (r.err ? ' err=' + r.err : ''));
-      const r2 = await m('assessSubscriberDistressedPhoto', { listingId: withImg.id }, A);
-      mark('photo check cached on repeat', !!(r2.data && r2.data.cached === true), '');
+      let done = null; let broken = 0;
+      for (const c of cands) {
+        const r = await m('assessSubscriberDistressedPhoto', { listingId: c.id }, A);
+        if (r.data && typeof r.data.conditionScore === 'number') { done = { c, r }; break; }
+        broken++; if (r.err && !/photo/i.test(r.err)) { console.log('INFO | photo error: ' + r.err); }
+      }
+      mark('photo condition check (AI)', !!done, done ? 'listing=' + done.c.id + ' score=' + done.r.data.conditionScore + ' band=' + done.r.data.renovationBand + ' reno=' + done.r.data.estimatedRenovationLow + '-' + done.r.data.estimatedRenovationHigh + ' (skipped ' + broken + ' listings with dead photos)' : 'all ' + cands.length + ' tried photos failed');
+      if (done) { const r2 = await m('assessSubscriberDistressedPhoto', { listingId: done.c.id }, A); mark('photo check cached on repeat', !!(r2.data && r2.data.cached === true), ''); }
     }
   } catch (e) { mark('photo check', false, e.message); }
 

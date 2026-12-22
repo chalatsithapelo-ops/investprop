@@ -465,7 +465,7 @@ async function scrapeProperty24(): Promise<ScrapeResult> {
       // with NO src/data-original/data-src. BUT rollover thumbnails with class
       // "js_P24_listingImage" or "js_lazyLoadImage" DO have a real `src`:
       //   src="https://images.prop24.com/371320712/Crop158x89"
-      // We find these and upscale to Crop528x351 for display.
+      // We find these and upscale to Crop600x400 for display.
       let imageUrl: string | undefined;
 
       // Strategy 1: Find js_P24_listingImage or js_lazyLoadImage with actual src
@@ -474,7 +474,7 @@ async function scrapeProperty24(): Promise<ScrapeResult> {
         const src = $(imgEl).attr("src") || "";
         if (src.startsWith("https://images.prop24.com/")) {
           // Convert thumbnail to larger format
-          imageUrl = src.replace(/Crop\d+x\d+/, "Crop528x351");
+          imageUrl = src.replace(/Crop\d+x\d+/, "Crop600x400");
         }
       });
 
@@ -484,7 +484,7 @@ async function scrapeProperty24(): Promise<ScrapeResult> {
           if (imageUrl) return;
           const src = $(imgEl).attr("src") || "";
           if (!src.includes("Logo") && !src.includes("Branding") && !src.endsWith(".svg") && !src.includes("icon")) {
-            imageUrl = src.replace(/Crop\d+x\d+/, "Crop528x351").replace(/Ensure\d+x\d+/, "Crop528x351");
+            imageUrl = src.replace(/Crop\d+x\d+/, "Crop600x400").replace(/Ensure\d+x\d+/, "Crop600x400");
           }
         });
       }
@@ -1302,7 +1302,7 @@ async function scrapeSheriffHQ(): Promise<ScrapeResult> {
       const $c = cheerio.load(cityHtml);
       const cityName = city.replace(/([a-z])([A-Z])/g, "$1 $2");
 
-      $c("a.property-address").each((_, el) => {
+      $c("a.property-address, a.bap-row-link").each((_, el) => {
       const href = $c(el).attr("href") || "";
       const idMatch = href.match(/\/Auction\/Details\/(\d+)/);
       if (!idMatch || !idMatch[1]) return;
@@ -1310,17 +1310,19 @@ async function scrapeSheriffHQ(): Promise<ScrapeResult> {
       if (detailLinksSet.has(id)) return;
       detailLinksSet.add(id);
 
-      // Address from <span> children
+      // Address from <span> children (current site: .bap-row-title; older markup: plain spans)
+      const titleSpan = $c(el).find(".bap-row-title").first().text().trim();
       const spans = $c(el).find("span");
       const addressParts: string[] = [];
       spans.each((_, s) => {
         const t = $c(s).text().trim();
         if (t && t !== "-" && t !== ",") addressParts.push(t);
       });
-      const address = addressParts.join(", ");
+      const address = titleSpan || addressParts.join(", ");
 
-      // Bedrooms/bathrooms from sibling div
-      const infoDiv = $c(el).closest(".col-9, .col-12").find(".font-14").first().text().trim();
+      // Bedrooms/bathrooms from the row description (current site) or a sibling div (older markup)
+      const infoDiv = $c(el).find(".bap-row-desc").first().text().trim()
+        || $c(el).closest(".col-9, .col-12").find(".font-14").first().text().trim();
       const bedsMatch = infoDiv.match(/(\d+)\s*bedroom/i);
       const bathsMatch = infoDiv.match(/(\d+)\s*bathroom/i);
 
@@ -2011,7 +2013,7 @@ async function scrapeStudentAccommodation(): Promise<ScrapeResult> {
           if (imageUrl) return;
           const src = $(imgEl).attr("src") || "";
           if (src.startsWith("https://images.prop24.com/") && !src.includes("Logo")) {
-            imageUrl = src.replace(/Crop\d+x\d+/, "Crop528x351");
+            imageUrl = src.replace(/Crop\d+x\d+/, "Crop600x400");
           }
         });
         if (!imageUrl) {
