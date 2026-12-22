@@ -282,20 +282,29 @@ LIGHT = paint, floors, minor repairs. MODERATE = kitchen/bathroom, ceilings, win
       feature: "photo-check",
       model: getModelId("vision"),
       metadata: { distressedListingId: listing.id },
-      run: () =>
-        generateText({
-          model: getModel("vision"),
-          system: systemPrompt,
-          messages: [
-            {
-              role: "user",
-              content: [
-                { type: "text", text: `Listing: ${listing.title}. Assess the photo and return the JSON now.` },
-                { type: "image", image: new URL(listing.imageUrl!) },
-              ],
-            },
-          ],
-        }),
+      run: async () => {
+        const ask = (tier: "vision" | "cheap") =>
+          generateText({
+            model: getModel(tier),
+            maxTokens: 500, // a small cap keeps the request inside the provider's credit headroom
+            system: systemPrompt,
+            messages: [
+              {
+                role: "user",
+                content: [
+                  { type: "text", text: `Listing: ${listing.title}. Assess the photo and return the JSON now.` },
+                  { type: "image", image: new URL(listing.imageUrl!) },
+                ],
+              },
+            ],
+          });
+        try {
+          return await ask("vision");
+        } catch {
+          // gpt-4o-mini also reads images; fall back when the premium model is unavailable or over budget.
+          return await ask("cheap");
+        }
+      },
       extractUsage: (r) => ({ promptTokens: r.usage?.promptTokens, completionTokens: r.usage?.completionTokens }),
     });
 
