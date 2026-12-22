@@ -115,7 +115,7 @@ const GAUTENG_CITIES = [
  * localhost, link-local, private ranges and cloud metadata endpoints so a
  * poisoned source URL can never be used to reach internal services.
  */
-function isSafeFetchTarget(url: string): boolean {
+export function isSafeFetchTarget(url: string): boolean {
   let parsed: URL;
   try {
     parsed = new URL(url);

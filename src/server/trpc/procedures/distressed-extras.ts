@@ -14,6 +14,27 @@ import { baseProcedure } from "~/server/trpc/main";
 import { getAuthenticatedUser, requireRole } from "~/server/trpc/auth-helpers";
 import { userHasFeature } from "~/server/subscriptions/subscription-service";
 import { getModel, getModelId, runAIWithGuard, safeParseJson } from "~/server/ai/client";
+import { isSafeFetchTarget } from "~/server/scrapers/distressed-property-scraper";
+
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+
+/** Listing hosts often block the AI provider's fetcher, so download the photo ourselves (public hosts only). */
+async function downloadListingPhoto(url: string): Promise<{ data: Uint8Array; mimeType: string }> {
+  if (!isSafeFetchTarget(url)) throw new TRPCError({ code: "BAD_REQUEST", message: "This listing photo cannot be checked." });
+  const res = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; InvestpropBot/1.0)", Accept: "image/*" },
+    signal: AbortSignal.timeout(15_000),
+  });
+  const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+  if (!res.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "The listing photo could not be loaded." });
+  }
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (buf.byteLength === 0 || buf.byteLength > MAX_PHOTO_BYTES) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "The listing photo is unusable (empty or too large)." });
+  }
+  return { data: buf, mimeType: type };
+}
 
 const GRADES = ["A", "B", "C", "D", "E"] as const;
 const STAGES = ["INTERESTED", "VIEWING", "DUE_DILIGENCE", "BID_PLACED", "WON", "LOST", "PASSED"] as const;
@@ -277,6 +298,8 @@ Return ONLY JSON (no prose, no fences):
 Rules: describe only what you can see. If the photo is not of the property, is too small or dark, or shows only a street or a plan, use renovationBand UNKNOWN and say so. Never guess at hidden defects (damp, structure, roof timber, electrics, plumbing): note that they cannot be judged from a photo.
 LIGHT = paint, floors, minor repairs. MODERATE = kitchen/bathroom, ceilings, windows, roof repairs. HEAVY = structural, major water or fire damage, or a shell.`;
 
+    const photo = await downloadListingPhoto(listing.imageUrl);
+
     const result = await runAIWithGuard({
       userId: user.id,
       feature: "photo-check",
@@ -293,7 +316,7 @@ LIGHT = paint, floors, minor repairs. MODERATE = kitchen/bathroom, ceilings, win
                 role: "user",
                 content: [
                   { type: "text", text: `Listing: ${listing.title}. Assess the photo and return the JSON now.` },
-                  { type: "image", image: new URL(listing.imageUrl!) },
+                  { type: "image", image: photo.data, mimeType: photo.mimeType },
                 ],
               },
             ],
