@@ -87,6 +87,7 @@ class DistressedDeal {
       'pp_bank_sales': 'Private Property Bank Sales',
       'rawson_auctions': 'Rawson Auctions',
       'prime_auctions': 'Prime Auctions',
+      'wh_auctions': 'WH Properties',
       'sa_sheriff': 'SA Sheriff',
       'sheriffhq': 'SheriffHQ',
       'in2assets': 'In2assets',

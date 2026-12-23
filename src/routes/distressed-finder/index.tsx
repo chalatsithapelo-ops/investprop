@@ -36,6 +36,7 @@ const SOURCE_LABELS: Record<string, string> = {
   pp_bank_sales: 'Private Property Bank Sales',
   rawson_auctions: 'Rawson Auctions',
   prime_auctions: 'Prime Auctions',
+  wh_auctions: 'WH Properties',
   // Tier 3: Sheriff (login)
   sheriffhq: 'SheriffHQ',
   sa_sheriff: 'SA Sheriff',
