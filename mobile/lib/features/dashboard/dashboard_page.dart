@@ -77,6 +77,36 @@ class DashboardPage extends ConsumerWidget {
                       onTap: () => context.push('/portfolio/marketplace'),
                     ),
                     const SizedBox(height: 12),
+                    _MarketQuickAction(
+                      onTap: () => context.push('/profile/distressed'),
+                      icon: Icons.gavel,
+                      title: 'Distressed Property Finder',
+                      subtitle:
+                          'Auction and sheriff-sale deals, saved searches with alerts.',
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                context.push('/profile/distressed-tracker'),
+                            icon: const Icon(Icons.work_outline, size: 18),
+                            label: const Text('Deal tracker'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                context.push('/profile/distressed-calendar'),
+                            icon: const Icon(Icons.event_outlined, size: 18),
+                            label: const Text('Auction calendar'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     Card(
                       child: Column(
                         children: [
@@ -497,9 +527,18 @@ class _OwnerDealTile extends StatelessWidget {
 }
 
 class _MarketQuickAction extends StatelessWidget {
-  const _MarketQuickAction({required this.onTap});
+  const _MarketQuickAction({
+    required this.onTap,
+    this.icon = Icons.storefront,
+    this.title = 'Live Share Market',
+    this.subtitle =
+        'See shares on sale now — buy, place an offer or sell yours.',
+  });
 
   final VoidCallback onTap;
+  final IconData icon;
+  final String title;
+  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -525,25 +564,25 @@ class _MarketQuickAction extends StatelessWidget {
                   color: AppColors.gold.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.storefront, color: AppColors.gold),
+                child: Icon(icon, color: AppColors.gold),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Live Share Market',
-                      style: TextStyle(
+                      title,
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'See shares on sale now — buy, place an offer or sell yours.',
-                      style: TextStyle(
+                      subtitle,
+                      style: const TextStyle(
                         fontSize: 12,
                         color: Colors.white70,
                         height: 1.3,
@@ -552,8 +591,8 @@ class _MarketQuickAction extends StatelessWidget {
                   ],
                 ),
               ),
-              SizedBox(width: 8),
-              Icon(Icons.chevron_right, color: Colors.white70),
+              const SizedBox(width: 8),
+              const Icon(Icons.chevron_right, color: Colors.white70),
             ],
           ),
         ),

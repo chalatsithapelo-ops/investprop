@@ -39,6 +39,8 @@ import {
   BellRing,
   Sparkles,
   TrendingDown,
+  CalendarDays,
+  ListChecks,
 } from "lucide-react";
 
 /**
@@ -502,12 +504,28 @@ export const mainNavigationLinks: NavigationLink[] = [
     description: "AI-powered distressed property scanner for Gauteng bargains",
   },
   {
-    label: "Browse Deals",
+    label: "Distressed Deals",
     to: "/distressed-deals/browse",
     icon: TrendingDown,
     roles: ["INVESTOR", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
     hideFromAdmin: true,
-    description: "Browse live AI-graded distressed & auction listings",
+    description: "Distressed Property Finder: live AI-graded auction, sheriff-sale and repossession listings",
+  },
+  {
+    label: "Deal Tracker",
+    to: "/distressed-deals/tracker",
+    icon: ListChecks,
+    roles: ["INVESTOR", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
+    hideFromAdmin: true,
+    description: "Track distressed deals from first look to bid, with your own max bid and notes",
+  },
+  {
+    label: "Auction Calendar",
+    to: "/distressed-deals/calendar",
+    icon: CalendarDays,
+    roles: ["INVESTOR", "DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
+    hideFromAdmin: true,
+    description: "Upcoming sheriff sales and auctions, with add-to-calendar",
   },
   {
     label: "Resale Market",

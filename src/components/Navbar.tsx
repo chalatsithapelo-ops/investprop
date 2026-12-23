@@ -16,6 +16,7 @@ import {
   Banknote,
   CreditCard,
   Sparkles,
+  Gavel,
 } from "lucide-react";
 import {
   mainNavigationLinks,
@@ -101,9 +102,14 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
+    label: "Distressed",
+    icon: Gavel,
+    matchLabels: ["Distressed Deals", "Deal Tracker", "Auction Calendar", "Deal Alerts"],
+  },
+  {
     label: "Plans",
     icon: Sparkles,
-    matchLabels: ["Plans & Pricing", "Browse Deals", "Deal Alerts", "Billing"],
+    matchLabels: ["Plans & Pricing", "Billing"],
   },
   {
     label: "Admin",
