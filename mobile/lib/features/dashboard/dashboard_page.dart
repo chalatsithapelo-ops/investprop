@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../config/build_info.dart';
+import '../../config/env.dart';
 import '../../config/theme.dart';
 import '../../core/format.dart';
 import '../auth/application/auth_controller.dart';
@@ -412,6 +413,7 @@ class _BuildBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (Env.storeBuild) return const SizedBox.shrink();
     return Center(
       child: Padding(
         padding: const EdgeInsets.only(right: 14),
