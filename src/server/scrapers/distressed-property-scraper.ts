@@ -2250,9 +2250,216 @@ async function scrapeStudentAccommodation(): Promise<ScrapeResult> {
   };
 }
 
+// ═══════════════════════════════════════════════════════════════
+// ═══ NEW SOURCES (Dec 2026) — bank sales + auction houses ═════
+// ═══════════════════════════════════════════════════════════════
+
+function typeFromTitle(title: string): string {
+  const t = title.toLowerCase();
+  if (/vacant land|\bstand\b|\berf\b|\bplot\b/.test(t)) return "VACANT LAND";
+  if (/apartment|\bflat\b|sectional|bachelor|studio/.test(t)) return "APARTMENT";
+  if (/townhouse|simplex|duplex|cluster|duet/.test(t)) return "TOWNHOUSE";
+  if (/farm|smallholding|agricultural/.test(t)) return "FARM";
+  if (/commercial|office|industrial|retail|warehouse|shop/.test(t)) return "COMMERCIAL";
+  if (/house|home|residence/.test(t)) return "HOUSE";
+  return "RESIDENTIAL";
+}
+
+const PRICE_TOKEN = /R\s?(\d{1,3}(?:[\s,\u00a0]\d{3})+|\d{4,})/;
+
+/** Private Property "Bank Sales" — repossessed stock from ABSA, Nedbank, SA Home Loans and Standard Bank, cheapest first. */
+async function scrapePrivatePropertyBankSales(): Promise<ScrapeResult> {
+  const start = Date.now();
+  const allListings: ScrapedListing[] = [];
+  let pagesScraped = 0;
+  const base = "https://www.privateproperty.co.za/bank-sales/gauteng/3?sort=price-asc";
+
+  outer: for (let page = 1; page <= 6; page++) {
+    const { html, status } = await safeFetch(page === 1 ? base : `${base}&page=${page}`);
+    if (!html || status !== 200) break;
+    pagesScraped++;
+    const $ = cheerio.load(html);
+    const cards = $("a.listing-result, a.featured-listing");
+    if (cards.length === 0) break;
+
+    for (const el of cards.toArray()) {
+      const $el = $(el);
+      const href = $el.attr("href") || "";
+      const id = href.match(/\/T(\d+)\/?$/)?.[1];
+      if (!id) continue;
+
+      const priceText = $el.find("[class*='__price']").first().text() || $el.text();
+      const price = extractPrice(priceText.match(PRICE_TOKEN)?.[0] || "");
+      if (!price || price < 1000) continue;
+      if (price > MAX_PRICE) break outer; // sorted ascending: everything after is dearer
+
+      let ld: { photo?: { contentUrl?: string }[]; address?: { addressLocality?: string }; additionalProperty?: { name?: string; value?: string }[] } = {};
+      try { ld = JSON.parse($el.find("script[type='application/ld+json']").first().html() || "{}"); } catch { /* no structured data */ }
+      const prop = (n: string) => ld.additionalProperty?.find((p) => p.name === n)?.value;
+      const locality = (ld.address?.addressLocality || "").trim();
+      const [suburb, area] = locality.split(",").map((s) => s.trim());
+      const title = ($el.attr("title") || "Bank repossession").trim();
+
+      allListings.push({
+        externalId: id,
+        source: "pp_bank_sales",
+        sourceUrl: href.startsWith("http") ? href : `https://www.privateproperty.co.za${href}`,
+        title: `${title}${suburb ? ` in ${suburb}` : ""}`,
+        description: "Bank-owned (repossessed) property listed through Private Property Bank Sales.",
+        propertyType: typeFromTitle(title),
+        address: locality,
+        suburb,
+        city: area || suburb || extractCity(href),
+        province: TARGET_PROVINCE,
+        askingPrice: price,
+        bedrooms: prop("Bedrooms") ? parseInt(prop("Bedrooms")!) : undefined,
+        bathrooms: prop("Bathrooms") ? Math.floor(parseFloat(prop("Bathrooms")!)) : undefined,
+        imageUrl: ld.photo?.[0]?.contentUrl,
+        auctionType: "BANK_REPO",
+        auctioneer: "Bank (via Private Property)",
+      });
+    }
+  }
+  return { source: "pp_bank_sales", status: allListings.length > 0 ? "SUCCESS" : "PARTIAL", listings: dedup(allListings), durationMs: Date.now() - start, pagesScraped };
+}
+
+/** Rawson Auctions (Rawson Property Group) — Gauteng houses, flats and land for auction. */
+async function scrapeRawsonAuctions(): Promise<ScrapeResult> {
+  const start = Date.now();
+  const allListings: ScrapedListing[] = [];
+  let pagesScraped = 0;
+  const poa: { id: string; url: string; card: Omit<ScrapedListing, "askingPrice"> }[] = [];
+
+  for (let page = 1; page <= 4; page++) {
+    const url = page === 1 ? "https://rawson.co.za/property/for-auction/gauteng" : `https://rawson.co.za/property/for-auction/gauteng?page=${page}`;
+    const { html, status } = await safeFetch(url);
+    if (!html || status !== 200) break;
+    pagesScraped++;
+    const $ = cheerio.load(html);
+    const cards = $(".card").filter((_, c) => $(c).find(".card__title").length > 0);
+    if (cards.length === 0) break;
+
+    cards.each((_, c) => {
+      const $c = $(c);
+      const link = $c.find(".card__title a").first().attr("href") || "";
+      const id = link.match(/\/(\d+)\/?$/)?.[1];
+      if (!id) return;
+      const title = $c.find(".card__title").first().text().replace(/\s+/g, " ").trim();
+      const img = $c.find("img.card__img").first();
+      const features = $c.find(".features__item").toArray().map((f) => ({ icon: $(f).find(".features__icon").attr("class") || "", n: parseInt($(f).find(".features__label").text()) }));
+      const where = title.match(/ in (.+)$/i)?.[1]?.trim() || "";
+      const card = {
+        externalId: id,
+        source: "rawson_auctions",
+        sourceUrl: link,
+        title,
+        description: $c.find(".card__synopsis").text().replace(/\s+/g, " ").trim().slice(0, 400),
+        propertyType: typeFromTitle(title),
+        address: where,
+        suburb: where.split(",")[0]?.trim(),
+        city: where.split(",").pop()?.trim() || "Gauteng",
+        province: TARGET_PROVINCE,
+        imageUrl: img.attr("src") || img.attr("data-src") || undefined,
+        bedrooms: features.find((f) => f.icon.includes("icon-bed"))?.n,
+        bathrooms: features.find((f) => f.icon.includes("icon-bath"))?.n,
+        auctionType: "LIVE_AUCTION",
+        auctioneer: "Rawson Auctions",
+      };
+      const price = extractPrice($c.find(".card__price").text().match(PRICE_TOKEN)?.[0] || "");
+      if (price && price >= 1000) {
+        if (price <= MAX_PRICE) allListings.push({ ...card, askingPrice: price });
+      } else {
+        poa.push({ id, url: link, card });
+      }
+    });
+  }
+
+  // "POA" cards often state a reserve or opening bid on the detail page; only keep those that do.
+  for (const p of poa.slice(0, 25)) {
+    const { html } = await safeFetch(p.url);
+    if (!html) continue;
+    pagesScraped++;
+    const text = cheerio.load(html)("body").text().replace(/\s+/g, " ");
+    const m = text.match(/(?:reserve|opening bid|starting bid|bid from)[^R\d]{0,40}(R\s?(?:\d{1,3}(?:[\s,\u00a0]\d{3})+|\d{4,}))/i);
+    const price = extractPrice(m?.[1] || "");
+    if (!price || price < 1000 || price > MAX_PRICE) continue;
+    const dateText = text.match(/auction\s*(?:date|on)?[:\s]*(\d{1,2}\s+\w+\s+\d{4})/i)?.[1];
+    allListings.push({ ...p.card, askingPrice: price, auctionDate: dateText ? parseDate(dateText) ?? undefined : undefined });
+  }
+  return { source: "rawson_auctions", status: allListings.length > 0 ? "SUCCESS" : "PARTIAL", listings: dedup(allListings), durationMs: Date.now() - start, pagesScraped };
+}
+
+/** Prime Auctions — online property auctions; the Gauteng page embeds every lot (address + "Bid from" price) in map data. */
+async function scrapePrimeAuctions(): Promise<ScrapeResult> {
+  const start = Date.now();
+  const allListings: ScrapedListing[] = [];
+  let pagesScraped = 0;
+
+  const { html, status } = await safeFetch("https://primeonline.co.za/province/Gauteng/");
+  if (!html || status !== 200) return { source: "prime_auctions", status: "FAILED", listings: [], error: `Status ${status}`, durationMs: Date.now() - start };
+  pagesScraped++;
+
+  const grab = (name: string): string[] => {
+    const raw = html.match(new RegExp(`var\\s+${name}\\s*=\\s*\\[(.*?)\\]\\s*;`, "s"))?.[1];
+    if (!raw) return [];
+    try { return JSON.parse(`[${raw.replace(/,\s*$/, "")}]`) as string[]; } catch { return []; }
+  };
+  const links = grab("links");
+  const titles = grab("titles");
+
+  const lots: { url: string; address: string; price: number }[] = [];
+  links.forEach((url, i) => {
+    const t = cheerio.load(titles[i] || "");
+    const address = t(".map-address").text().replace(/\s+/g, " ").trim();
+    const price = extractPrice(t(".map-price").text().match(PRICE_TOKEN)?.[0] || "");
+    if (!url || !address || !price || price < 1000 || price > MAX_PRICE) return;
+    lots.push({ url, address, price });
+  });
+
+  for (const lot of lots.slice(0, 30)) {
+    let imageUrl: string | undefined;
+    let auctionDate: Date | undefined;
+    let description = `Online auction lot: ${lot.address}`;
+    const detail = await safeFetch(lot.url);
+    if (detail.html) {
+      pagesScraped++;
+      const $d = cheerio.load(detail.html);
+      imageUrl = $d("meta[property='og:image']").attr("content") || undefined;
+      const text = $d("body").text().replace(/\s+/g, " ");
+      const d = text.match(/(?:auction\s*(?:ends?|closes?|date)|closing)[^\d]{0,25}(\d{1,2}\s+\w+\s+\d{4})/i)?.[1];
+      auctionDate = d ? parseDate(d) ?? undefined : undefined;
+      description = ($d("meta[name='description']").attr("content") || description).slice(0, 400);
+    }
+    const slug = lot.url.split("/").filter(Boolean).pop() || lot.address;
+    const parts = lot.address.split(",").map((s) => s.trim());
+    allListings.push({
+      externalId: slug,
+      source: "prime_auctions",
+      sourceUrl: lot.url,
+      title: lot.address.split(",")[0] || lot.address,
+      description,
+      propertyType: typeFromTitle(lot.address),
+      address: lot.address,
+      suburb: parts[1],
+      city: parts.length >= 3 ? parts[parts.length - 2]! : parts[1] || "Gauteng",
+      province: TARGET_PROVINCE,
+      askingPrice: lot.price,
+      imageUrl,
+      auctionDate,
+      auctionType: "ONLINE_AUCTION",
+      auctioneer: "Prime Auctions",
+    });
+  }
+  return { source: "prime_auctions", status: allListings.length > 0 ? "SUCCESS" : "PARTIAL", listings: dedup(allListings), durationMs: Date.now() - start, pagesScraped };
+}
+
 // ─── All Scrapers ────────────────────────────────────────────
 
 const ALL_SCRAPERS = [
+  // Tier 5: Bank repossessions + auction houses added Dec 2026
+  scrapePrivatePropertyBankSales,
+  scrapeRawsonAuctions,
+  scrapePrimeAuctions,
   // Tier 1: Site-specific verified scrapers
   scrapeProperty24,
   scrapePrivateProperty,
@@ -2509,6 +2716,10 @@ export function getSourceInfo() {
     { id: "bidx1", name: "BidX1 Auctions", url: "https://www.bidx1.com/en/south-africa", loginRequired: false, type: "Online Auction" },
     { id: "auction_inc", name: "Auction Inc", url: "https://www.auctioninc.co.za", loginRequired: false, type: "Live Auction" },
     { id: "realnet", name: "RealNet Property", url: "https://www.realnet.co.za/results/residential/for-sale/?province=Gauteng", loginRequired: false, type: "Sales" },
+    // Tier 2b: Bank repossessions + auction houses (added Dec 2026)
+    { id: "pp_bank_sales", name: "Private Property Bank Sales", url: "https://www.privateproperty.co.za/bank-sales/gauteng/3?sort=price-asc", loginRequired: false, type: "Bank Repo" },
+    { id: "rawson_auctions", name: "Rawson Auctions", url: "https://rawson.co.za/property/for-auction/gauteng", loginRequired: false, type: "Live Auction" },
+    { id: "prime_auctions", name: "Prime Auctions", url: "https://primeonline.co.za/province/Gauteng/", loginRequired: false, type: "Online Auction" },
     // Tier 3: Sheriff (login)
     { id: "sheriffhq", name: "SheriffHQ", url: "https://www.sheriffhq.co.za", loginRequired: true, type: "Sheriff/Court" },
     { id: "sa_sheriff", name: "SA Sheriff", url: "https://www.sasheriff.co.za/sheriffauctions.asp", loginRequired: true, type: "Sheriff/Court" },

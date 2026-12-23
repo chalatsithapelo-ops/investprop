@@ -83,6 +83,20 @@ class DistressedDeal {
   String get sourceLabel {
     final s = source ?? '';
     if (s.isEmpty) return 'Listing';
+    const known = {
+      'pp_bank_sales': 'Private Property Bank Sales',
+      'rawson_auctions': 'Rawson Auctions',
+      'prime_auctions': 'Prime Auctions',
+      'sa_sheriff': 'SA Sheriff',
+      'sheriffhq': 'SheriffHQ',
+      'in2assets': 'In2assets',
+      'iol_property': 'IOL Property',
+      'private_property': 'Private Property',
+      'property24': 'Property24',
+      'realnet': 'RealNet',
+    };
+    final label = known[s];
+    if (label != null) return label;
     return s
         .replaceAll('_', ' ')
         .split(' ')

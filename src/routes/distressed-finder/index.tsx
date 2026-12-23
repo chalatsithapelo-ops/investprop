@@ -32,6 +32,10 @@ const SOURCE_LABELS: Record<string, string> = {
   bidx1: 'BidX1 Auctions',
   auction_inc: 'Auction Inc',
   realnet: 'RealNet Property',
+  // Added Dec 2026: bank repossessions + auction houses
+  pp_bank_sales: 'Private Property Bank Sales',
+  rawson_auctions: 'Rawson Auctions',
+  prime_auctions: 'Prime Auctions',
   // Tier 3: Sheriff (login)
   sheriffhq: 'SheriffHQ',
   sa_sheriff: 'SA Sheriff',
