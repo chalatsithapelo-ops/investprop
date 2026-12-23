@@ -2425,23 +2425,13 @@ async function scrapePrimeAuctions(): Promise<ScrapeResult> {
     const price = extractPrice(t(".map-price").text().match(PRICE_TOKEN)?.[0] || "") ?? extractPrice(String(prices[i] ?? ""));
     if (!url || !address || !price || price < 1000 || price > MAX_PRICE) return;
     const image = images[i];
-    lots.push({ url, address, price, image: typeof image === "string" && image.startsWith("http") ? image : undefined });
+    lots.push({ url, address, price, image: typeof image === "string" && image ? (image.startsWith("http") ? image : `https://primeonline.co.za/images/${encodeURI(image)}`) : undefined });
   });
 
-  for (const lot of lots.slice(0, 30)) {
-    let imageUrl: string | undefined = lot.image;
-    let auctionDate: Date | undefined;
-    let description = `Online auction lot: ${lot.address}`;
-    const detail = await safeFetch(lot.url);
-    if (detail.html) {
-      pagesScraped++;
-      const $d = cheerio.load(detail.html);
-      imageUrl = imageUrl || $d("meta[property='og:image']").attr("content") || undefined;
-      const text = $d("body").text().replace(/\s+/g, " ");
-      const d = text.match(/(?:auction\s*(?:ends?|closes?|date)|closing)[^\d]{0,25}(\d{1,2}\s+\w+\s+\d{4})/i)?.[1];
-      auctionDate = d ? parseDate(d) ?? undefined : undefined;
-      description = ($d("meta[name='description']").attr("content") || description).slice(0, 400);
-    }
+  for (const lot of lots.slice(0, 40)) {
+    const imageUrl = lot.image;
+    const auctionDate: Date | undefined = undefined; // lot pages are script-rendered, so the closing date is not available
+    const description = `Online auction lot: ${lot.address}`;
     const slug = lot.url.split("/").filter(Boolean).pop() || lot.address;
     const parts = lot.address.split(",").map((s) => s.trim());
     allListings.push({
