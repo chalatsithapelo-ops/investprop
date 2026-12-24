@@ -38,6 +38,19 @@ target 'Runner' do
 end
 
 post_install do |installer|
+  # App Review rejects binaries that reference the non-public selector "buttonPressed:". flutter_webrtc calls it
+  # to pop up the ReplayKit screen-share picker, which this app never uses, so strip that call before compiling.
+  webrtc_file = File.join(installer.sandbox.pod_dir('flutter_webrtc').to_s, 'Classes', 'FlutterRTCDesktopCapturer.m')
+  if File.exist?(webrtc_file)
+    source = File.read(webrtc_file)
+    patched = source.gsub(
+      /[ \t]*SEL selector = NSSelectorFromString\(@"buttonPressed:"\);\s*if \(\[picker respondsToSelector:selector\]\) \{\s*\[picker performSelector:selector withObject:nil\];\s*\}\s*/m,
+      '',
+    )
+    File.write(webrtc_file, patched) if patched != source
+    raise 'flutter_webrtc still references buttonPressed: - App Review will reject the build' if patched.include?('buttonPressed')
+  end
+
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
     target.build_configurations.each do |config|

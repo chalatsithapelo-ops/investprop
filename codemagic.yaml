@@ -100,6 +100,13 @@ workflows:
             --build-number=$((BUILD_NUMBER + 100)) \
             --dart-define=STORE_BUILD=true \
             --export-options-plist=/Users/builder/export_options.plist
+      - name: Fail the build if it references non-public APIs App Review rejects
+        script: |
+          APP=build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app
+          if grep -rl "buttonPressed:" "$APP" 2>/dev/null; then
+            echo "Found the non-public selector buttonPressed: in the binary (flutter_webrtc ReplayKit picker)."
+            exit 1
+          fi
     artifacts:
       - build/ios/ipa/*.ipa
     publishing:
