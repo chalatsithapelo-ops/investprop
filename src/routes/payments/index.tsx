@@ -1206,27 +1206,12 @@ function PaymentsPage() {
                               {dist.status}
                             </span>
                           </div>
-                          <button
-                            onClick={() =>
-                              (payoutMutation.mutate as any)({
-                                authToken: authToken ?? "",
-                                distributionId: dist.id,
-                              })
-                            }
-                            disabled={payoutMutation.isPending || !gateway?.configured}
-                            className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-green-600 to-emerald-600 px-5 py-2.5 font-medium text-gray-900 shadow-sm hover:from-green-700 hover:to-emerald-700 disabled:opacity-50">
-                            {payoutMutation.isPending ? (
-                              <>
-                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent"></div>
-                                Processing…
-                              </>
-                            ) : (
-                              <>
-                                <Send size={16} />
-                                Process Payout
-                              </>
-                            )}
-                          </button>
+                          <a
+                            href="/distributions"
+                            className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-5 py-2.5 text-sm font-medium text-emerald-700 hover:bg-emerald-100">
+                            <Send size={16} />
+                            Release to investor wallets
+                          </a>
                         </div>
                       </div>
                     );

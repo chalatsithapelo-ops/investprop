@@ -5,6 +5,8 @@ import { baseProcedure } from "~/server/trpc/main";
 import { requireAuthenticatedUser } from "~/server/trpc/auth-helpers";
 import { sendMilestoneNotification } from "~/server/utils/email";
 import { createNotification } from "./notifications";
+import { createAuditLog } from "./audit-log";
+import { checkBudget } from "~/money-controls";
 
 export const createBudgetEntry = baseProcedure
   .input(
@@ -31,6 +33,8 @@ export const createBudgetEntry = baseProcedure
       quotationUrl: z.string().optional(),
       milestoneId: z.number().optional(),
       dateRecorded: z.string().optional(), // ISO date string, defaults to now
+      /** Admin-only: record spend above the allocated budget, with a written reason. */
+      overBudgetReason: z.string().optional(),
     })
   )
   .mutation(async ({ input }) => {
@@ -56,6 +60,36 @@ export const createBudgetEntry = baseProcedure
         code: "NOT_FOUND",
         message: "Property not found",
       });
+    }
+
+    // Budget lock: actual spend may not exceed the allocated budget. Commitments
+    // are tracked but only certified/paid ACTUAL spend counts against the cap.
+    if (input.entryType === "ACTUAL") {
+      const allocated =
+        property.propertyDevelopment?.totalBudget ||
+        property.propertyFlip?.totalInvestmentBudget ||
+        property.propertyFlip?.renovationBudget ||
+        property.rentalBond?.totalInvestmentBudget ||
+        0;
+      const spentAgg = await db.budgetEntry.aggregate({
+        where: { propertyId: input.propertyId, entryType: "ACTUAL", approvalStatus: "APPROVED" },
+        _sum: { amount: true },
+      });
+      const check = checkBudget({ allocated, spent: spentAgg._sum.amount ?? 0, additional: input.amount });
+      if (!check.ok) {
+        const reason = input.overBudgetReason?.trim() ?? "";
+        if (!(user.role === "ADMIN" && reason.length >= 10)) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: `This entry would put spend R${check.overBy.toLocaleString("en-ZA")} over the allocated budget (R${check.remaining.toLocaleString("en-ZA")} remaining). Raise the budget through a variation or ask an admin to override with a written reason.`,
+          });
+        }
+        await createAuditLog(user.id, "BUDGET_OVERRIDE", "Property", input.propertyId, {
+          amount: input.amount,
+          overBy: check.overBy,
+          reason,
+        });
+      }
     }
 
     // Budget postings by managers go live immediately (APPROVED) — no separate

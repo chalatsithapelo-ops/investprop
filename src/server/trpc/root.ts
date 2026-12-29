@@ -67,7 +67,12 @@ import { createAcquisition, getAcquisitions, updateAcquisitionStatus } from "~/s
 // Fractional Ownership (Shares)
 import { createShareClass, getShareInfo, purchaseShares, transferShares, getShareLedger, getInvestorPortfolio, requestCoolingOffWithdrawal, getMyShareHoldings, lookupInvestorByCode } from "~/server/trpc/procedures/shares";
 // Distribution Engine
-import { createDistribution, getDistributions, executeDistribution, getMyDistributions } from "~/server/trpc/procedures/distributions";
+import { createDistribution, getDistributions, executeDistribution, getMyDistributions, getDistributableCashForProperty } from "~/server/trpc/procedures/distributions";
+import {
+  getMoneyOverview, getWalletSolvency, listManagingAgents, upsertManagingAgent, getRentRoll, createLease, updateLease,
+  generateRentCharges, recordRentPayment, recordAgentRemittance, listAgentRemittances, recordUnitSale, listUnitsForSale,
+  getPlatformFeeCollections, collectPlatformFees, exportBankPaymentFile, reconcileBankStatement, verifyInvestorBankDetails,
+} from "~/server/trpc/procedures/money-ops";
 // Platform Revenue (Phase 1 monetization)
 import { getPlatformRevenueSummary, getPlatformRevenueLedger, getPlatformFeeConfig, updatePlatformFeeConfig, getOwnerFeeSchedule } from "~/server/trpc/procedures/platform-revenue";
 // Investor Statements
@@ -85,7 +90,7 @@ import { getComplianceDashboard, logAuditEvent, getFICAStatus, getRegulatoryChec
 // Phase 7: Share Marketplace
 import { placeShareOrder, getOrderBook, getMyOrders, cancelShareOrder, getTradeHistory, getSharePriceHistory, getMarketplaceOverview, submitTradePayment, reviewTradeSettlement, cancelTradeSettlement, getMyTradeSettlements, getPendingTradeSettlements, expireStaleSettlements, setShareClassTradingHalted, updateShareClassMarketParams, reverseShareTrade } from "~/server/trpc/procedures/share-marketplace";
 // Phase 7c: In-app Wallet + share integrity
-import { getMyWallet, getWalletTransactions, initiateWalletDeposit, verifyWalletDeposit, requestWithdrawal, getMyWithdrawals, getPendingWithdrawals, reviewWithdrawal } from "~/server/trpc/procedures/wallet";
+import { getMyWallet, getWalletTransactions, initiateWalletDeposit, verifyWalletDeposit, requestWithdrawal, getMyWithdrawals, getPendingWithdrawals, reviewWithdrawal, getMyBankDetails, saveMyBankDetails } from "~/server/trpc/procedures/wallet";
 import { auditShareConservation, getShareProvenance } from "~/server/trpc/procedures/share-audit";
 // Phase 8: Payment Gateway (Paystack)
 import { initiateDistributionPayout, verifyPaystackTransfer, initializePayment, verifyPayment, getPaystackBalance, getPaymentGatewayStatus } from "~/server/trpc/procedures/payments";
@@ -111,7 +116,7 @@ import {
   createRFQ, getRFQs, updateRFQStatus,
   submitQuotation, reviewQuotation,
   createWorkOrder, getWorkOrders, updateWorkOrderStatus,
-  submitContractorInvoice, getContractorInvoices, reviewContractorInvoice,
+  submitContractorInvoice, getContractorInvoices, reviewContractorInvoice, releaseRetention,
   getMyContractorProfile, updateMyContractorProfile,
   getContractorDashboard,
   submitContractorSelfProfile, uploadContractorDocument, deleteContractorDocument,
@@ -466,6 +471,11 @@ export const appRouter = createTRPCRouter({
   createDistribution,
   getDistributions,
   executeDistribution,
+  getDistributableCashForProperty,
+  getMoneyOverview, getWalletSolvency, listManagingAgents, upsertManagingAgent, getRentRoll, createLease, updateLease,
+  generateRentCharges, recordRentPayment, recordAgentRemittance, listAgentRemittances, recordUnitSale, listUnitsForSale,
+  getPlatformFeeCollections, collectPlatformFees, exportBankPaymentFile, reconcileBankStatement, verifyInvestorBankDetails,
+  getMyBankDetails, saveMyBankDetails,
   getMyDistributions,
   // Investor Statements
   generateInvestorStatement,
@@ -620,6 +630,7 @@ export const appRouter = createTRPCRouter({
   submitContractorInvoice,
   getContractorInvoices,
   reviewContractorInvoice,
+  releaseRetention,
   getMyContractorProfile,
   updateMyContractorProfile,
   getContractorDashboard,

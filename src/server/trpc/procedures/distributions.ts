@@ -8,6 +8,20 @@ import { ensureShareHoldingForContribution } from "./share-certificates";
 import { getFeeConfig, recordPlatformFee } from "~/server/fees/platform-fees";
 import { createAuditLog } from "./audit-log";
 import { postDistributionToLedger } from "~/server/accounting/auto-post";
+import { creditWallet } from "~/server/wallet/wallet";
+import { randsToCents, centsToRands } from "~/wallet-calculations";
+import { checkDistributionCap, checkMakerChecker } from "~/money-controls";
+import { getDistributableCash } from "~/server/money/distributable";
+
+// ─── Distributable cash (what the property can actually pay out) ─────────
+
+export const getDistributableCashForProperty = baseProcedure
+  .input(z.object({ authToken: z.string(), propertyId: z.number() }))
+  .query(async ({ input }) => {
+    const user = await getAuthenticatedUser(input.authToken);
+    requireRole(user, ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"], "Only managers can view distributable cash");
+    return getDistributableCash(input.propertyId);
+  });
 
 // ─── Create Distribution ──────────────────────────────────────
 
@@ -22,6 +36,8 @@ export const createDistribution = baseProcedure
       managementFeePercent: z.number().min(0).max(100).default(2),
       period: z.string().optional(),
       description: z.string().optional(),
+      /** Admin-only: allow a distribution above recorded distributable cash, with a written reason. */
+      capOverrideReason: z.string().optional(),
     })
   )
   .mutation(async ({ input }) => {
@@ -31,6 +47,23 @@ export const createDistribution = baseProcedure
       ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
       "Only managers can create distributions",
     );
+
+    // Income backing: a distribution may not exceed recorded income less costs
+    // and prior distributions (capital returns are exempt).
+    const cash = await getDistributableCash(input.propertyId);
+    const cap = checkDistributionCap(input.grossAmount, cash.distributable, input.type);
+    let capOverrideReason: string | null = null;
+    if (!cap.ok) {
+      const reason = input.capOverrideReason?.trim() ?? "";
+      if (user.role === "ADMIN" && reason.length >= 10) {
+        capOverrideReason = reason;
+      } else {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `This distribution (R${input.grossAmount.toLocaleString("en-ZA")}) exceeds the cash recorded as available (R${cash.distributable.toLocaleString("en-ZA")}) by R${cap.overBy.toLocaleString("en-ZA")}. Record the income received first (Rent roll / property financials), or ask an admin to override with a written reason.`,
+        });
+      }
+    }
 
     const managementFee = input.grossAmount * (input.managementFeePercent / 100);
     const netAmount = input.grossAmount - managementFee;
@@ -146,6 +179,9 @@ export const createDistribution = baseProcedure
           period: input.period,
           description: input.description,
           status: "CALCULATING",
+          createdById: user.id,
+          capOverrideReason,
+          distributableAtCreate: cash.distributable,
         },
       });
 
@@ -295,6 +331,8 @@ export const executeDistribution = baseProcedure
     z.object({
       authToken: z.string(),
       distributionId: z.number(),
+      /** Admin-only: needed when the releaser is also the creator. */
+      selfApprovalReason: z.string().optional(),
     })
   )
   .mutation(async ({ input }) => {
@@ -334,15 +372,34 @@ export const executeDistribution = baseProcedure
       });
     }
 
+    const mc = checkMakerChecker({
+      creatorId: distribution.createdById,
+      executorId: user.id,
+      executorRole: user.role,
+      selfApprovalReason: input.selfApprovalReason,
+    });
+    if (!mc.ok) throw new TRPCError({ code: "FORBIDDEN", message: mc.message ?? "Second approver required" });
+
     const result = await db.$transaction(async (tx) => {
       const now = new Date();
 
-      // Mark all payouts as paid. Each payout gets its OWN reference so it can
-      // be matched to a single bank line (a shared reference is untraceable).
+      // Credit every investor's in-app wallet (real, auditable, idempotent per
+      // payout) and only then mark the payout PAID. The investor withdraws to
+      // their bank from the wallet. Each payout keeps its OWN reference.
       const refBase = distribution.property?.spv
         ? `SPV-${distribution.property.spv.registrationNumber ?? ""}-DIST-${input.distributionId}-${now.toISOString().slice(0, 10)}`
         : `DIST-${input.distributionId}-${now.toISOString().slice(0, 10)}`;
       for (const p of distribution.payouts) {
+        const cents = randsToCents(p.netAmount);
+        if (cents > 0) {
+          await creditWallet(tx, {
+            userId: p.investorId,
+            amountCents: cents,
+            type: "DISTRIBUTION",
+            reference: `dist-${input.distributionId}-payout-${p.id}`,
+            description: `Distribution #${input.distributionId} payout (R${centsToRands(cents).toFixed(2)} net)`,
+          });
+        }
         await tx.distributionPayout.update({
           where: { id: p.id },
           data: { status: "PAID", paidAt: now, paymentRef: `${refBase}-P${p.id}` },
@@ -355,6 +412,9 @@ export const executeDistribution = baseProcedure
         data: {
           status: "DISTRIBUTED",
           distributedAt: now,
+          approvedById: user.id,
+          approvedAt: now,
+          selfApprovalReason: mc.selfApproval ? input.selfApprovalReason?.trim() ?? null : null,
         },
       });
 
@@ -408,7 +468,7 @@ export const executeDistribution = baseProcedure
       createNotification(
         payout.investorId,
         "Distribution Paid Out",
-        `Your distribution payout of R${payout.netAmount.toLocaleString()} has been processed. Payment ref: DIST-${input.distributionId}-${new Date().toISOString().slice(0, 10)}.`,
+        `Your distribution payout of R${payout.netAmount.toLocaleString()} has been credited to your InvestProp wallet. You can withdraw it to your bank from the Wallet page. Ref: DIST-${input.distributionId}.`,
         "SUCCESS",
         "INVESTMENT",
         distribution.propertyId

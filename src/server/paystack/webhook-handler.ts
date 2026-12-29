@@ -7,6 +7,8 @@ import { activatePaidSubscription } from "~/server/subscriptions/activate";
 import { createAuditLog } from "~/server/trpc/procedures/audit-log";
 import { createNotification } from "~/server/trpc/procedures/notifications";
 import { confirmWalletDeposit } from "~/server/wallet/deposits";
+import { confirmPaymentAndUpdateFunding } from "~/server/trpc/procedures/investment-payments";
+import { failWithdrawalAndRefund, finaliseWithdrawalPaid } from "~/server/wallet/withdrawals";
 
 // ═══════════════════════════════════════════════════════════════
 //  Paystack webhook — the reliable, server-to-server source of truth
@@ -96,8 +98,53 @@ async function handleChargeSuccess(data: Record<string, any>): Promise<string> {
     return `wallet deposit ${outcome.alreadyProcessed ? "already processed" : "credited"} (auto-settled ${outcome.settledCount} trade(s))`;
   }
 
-  // 3. Some other charge (e.g. investment payment) — not ours to handle here.
-  return "ignored (not a subscription charge)";
+  // 2.7 Investment payment — confirm the contribution server-side so it never
+  //     depends on the investor's browser staying open to call verify.
+  if (metaType === "INVESTMENT_PAYMENT" && reference) {
+    const contributionId = Number(data.metadata?.contributionId);
+    const c = Number.isFinite(contributionId)
+      ? await db.investorContribution.findUnique({ where: { id: contributionId } })
+      : null;
+    if (!c) return "ignored (contribution not found)";
+    if (c.paymentStatus === "PAID") return "investment payment already confirmed";
+    if (c.paymentReference !== reference) return "ignored (reference mismatch)";
+    const paidRands = (data.amount ?? 0) / 100;
+    if (Math.abs(paidRands - c.contributionAmount) > 0.01) {
+      await createAuditLog(0, "PAYSTACK_AMOUNT_MISMATCH", "InvestorContribution", c.id, {
+        expected: c.contributionAmount,
+        paid: paidRands,
+        reference,
+      }).catch(() => {});
+      return "ignored (amount mismatch - manual review)";
+    }
+    await confirmPaymentAndUpdateFunding(c.id, "PAYSTACK", reference);
+    await createNotification(
+      c.investorId,
+      "Investment payment received",
+      `We received your payment of R${paidRands.toLocaleString("en-ZA")}. Your investment is confirmed.`,
+      "SUCCESS",
+      "INVESTMENT",
+      c.propertyId,
+    ).catch(() => {});
+    return "investment payment confirmed";
+  }
+
+  // 3. Some other charge — not ours to handle here.
+  return "ignored (not a subscription, wallet or investment charge)";
+}
+
+async function handleTransferEvent(event: string, data: Record<string, any>): Promise<string> {
+  const transferCode: string | undefined = data.transfer_code;
+  if (!transferCode) return "ignored (no transfer code)";
+  const wd = await db.walletWithdrawal.findFirst({ where: { paystackTransferCode: transferCode } });
+  if (!wd) return "ignored (no matching withdrawal)";
+  if (event === "transfer.success") {
+    const r = await finaliseWithdrawalPaid(wd.id, { userId: null, method: "PAYSTACK", notes: `Paystack ${transferCode}` });
+    return r.ok ? `withdrawal #${wd.id} paid` : `withdrawal #${wd.id} not finalised (${r.reason})`;
+  }
+  const reason = `Paystack ${event.replace("transfer.", "")}${data.reason ? `: ${data.reason}` : ""}`;
+  await failWithdrawalAndRefund(wd.id, reason, "FAILED", null);
+  return `withdrawal #${wd.id} failed and refunded`;
 }
 
 async function handleSubscriptionCreate(data: Record<string, any>): Promise<string> {
@@ -220,6 +267,11 @@ export default defineEventHandler(async (event) => {
         break;
       case "invoice.payment_failed":
         outcome = await handlePaymentFailed(payload.data);
+        break;
+      case "transfer.success":
+      case "transfer.failed":
+      case "transfer.reversed":
+        outcome = await handleTransferEvent(payload.event, payload.data);
         break;
       default:
         outcome = `ignored event ${payload.event}`;

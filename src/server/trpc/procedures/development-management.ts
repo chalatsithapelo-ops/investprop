@@ -4,6 +4,7 @@ import { db } from "~/server/db";
 import { baseProcedure } from "~/server/trpc/main";
 import { requireAuthenticatedUser, getAuthenticatedUser } from "~/server/trpc/auth-helpers";
 import { createNotification } from "./notifications";
+import { recordUnitSaleProceeds } from "~/server/money/unit-sales";
 import {
   buildDevelopmentCashflow,
   calculateResidualLandValue,
@@ -457,7 +458,7 @@ export const updateDevelopmentUnit = baseProcedure
     })
   )
   .mutation(async ({ input }) => {
-    await requireAuthenticatedUser(
+    const saleActor = await requireAuthenticatedUser(
       input.authToken,
       [...MANAGER_ROLES],
       "Only managers can update units"
@@ -480,6 +481,14 @@ export const updateDevelopmentUnit = baseProcedure
 
     const unit = await db.developmentUnit.update({ where: { id: input.unitId }, data });
     await syncPreSaleUnits(existing.propertyId);
+    // Transfer registered: book the sale proceeds so they count as distributable cash.
+    if (input.status === "TRANSFERRED" && existing.status !== "TRANSFERRED") {
+      try {
+        await recordUnitSaleProceeds(unit.id, saleActor.id);
+      } catch (err) {
+        console.error("[money] unit sale proceeds auto-record failed:", err);
+      }
+    }
     return { success: true, unit };
   });
 

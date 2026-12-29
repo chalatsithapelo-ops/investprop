@@ -48,7 +48,7 @@ async function paystackRequest(path: string, method: string, body?: any) {
 //  Helper: confirm payment & update funding raised
 // ─────────────────────────────────────────────────────────────
 
-async function confirmPaymentAndUpdateFunding(
+export async function confirmPaymentAndUpdateFunding(
   contributionId: number,
   paymentMethod: string,
   paymentReference: string | null,

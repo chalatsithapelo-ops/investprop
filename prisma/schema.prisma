@@ -162,6 +162,7 @@ model InvestorContribution {
   paymentReference     String?
   paymentSubmittedAt   DateTime?
   paymentReviewedAt    DateTime?
+  reconciledAt         DateTime?
   paymentReviewedBy    Int?
   paymentReviewNotes   String?
   contributionDate     DateTime          @default(now())
@@ -694,6 +695,14 @@ model User {
   // AI insights — proactive weekly deal digest (in-app + email)
   aiDigestOptOut             Boolean                  @default(false)
   aiDigestLastSentAt         DateTime?
+  // Payout bank account (validated; changes after verification are flagged on withdrawals)
+  bankName                   String?
+  bankAccountNumber          String?
+  bankBranchCode             String?
+  bankAccountHolder          String?
+  bankAccountType            String?
+  bankDetailsUpdatedAt       DateTime?
+  bankVerifiedAt             DateTime?
   // AI Strategy
   chatMessages               PropertyChatMessage[]
   portfolioInsights          PortfolioInsight[]
@@ -1129,6 +1138,13 @@ model Distribution {
   distributedAt     DateTime?
   deletedAt         DateTime?
   createdAt         DateTime             @default(now())
+  // Maker-checker + income-backing controls
+  createdById       Int?
+  approvedById      Int?
+  approvedAt        DateTime?
+  selfApprovalReason String?
+  capOverrideReason String?
+  distributableAtCreate Float?
   property          Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   payouts           DistributionPayout[]
 
@@ -1597,6 +1613,11 @@ model WalletWithdrawal {
   branchCode           String?
   reference            String?           @unique
   paystackTransferCode String?
+  bankChanged          Boolean           @default(false) // account differs from the previously verified one
+  payoutMethod         String? // MANUAL | PAYSTACK
+  failureReason        String?
+  reconciledAt         DateTime?
+  reconciliationNotes  String?
   reviewedById         Int?
   reviewedAt           DateTime?
   reviewNotes          String?
@@ -1614,6 +1635,7 @@ enum WalletTxnType {
   WITHDRAWAL // payout to bank
   TRADE_DEBIT // buyer paying for shares at settlement
   TRADE_CREDIT // seller receiving proceeds at settlement
+  DISTRIBUTION // investor distribution payout credited to the wallet
   FEE // platform fee / STT collected
   REFUND // settlement cancel/expiry/reversal or withdrawal rejection
   ADJUSTMENT // manual admin correction
@@ -1758,6 +1780,8 @@ model WorkOrder {
   retentionPercent    Float               @default(0) // Typical 5-10% for SA construction
   retentionAmount     Float               @default(0)
   retentionReleasedAt DateTime?
+  retentionReleasedAmount Float           @default(0)
+  retentionReleaseRef String?
   hsFileUrl           String? // Health-and-safety file (OHS Act §37(2))
   completionRating    Int?
   completionNotes     String?             @db.Text
@@ -1838,6 +1862,14 @@ model ContractorInvoice {
   reviewNotes         String?
   paidAt              DateTime?
   paymentReference    String?
+  // Payment controls: retention withheld, approver/payer separation, proof, reconciliation
+  retentionHeld       Float                   @default(0)
+  netPayable          Float                   @default(0)
+  approvedById        Int?
+  approvedAt          DateTime?
+  paidById            Int?
+  paymentProofUrl     String?
+  reconciledAt        DateTime?
   createdAt           DateTime                @default(now())
   updatedAt           DateTime                @default(now()) @updatedAt
   workOrder           WorkOrder               @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
@@ -2354,6 +2386,81 @@ model LandPartnership {
 /// moment money moved (capital raise, distribution, secondary trade,
 /// property sourcing). This is the single source of truth for revenue
 /// reporting in the admin dashboard.
+// ─── Rent roll: managing agents, leases, rent charges, agent remittances ────────────────────
+
+model ManagingAgent {
+  id                Int      @id @default(autoincrement())
+  name              String
+  contactEmail      String?
+  contactPhone      String?
+  feePercent        Float    @default(8) // % of gross rent collected
+  bankName          String?
+  bankAccountNumber String?
+  bankBranchCode    String?
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+}
+
+model Lease {
+  id             Int       @id @default(autoincrement())
+  propertyId     Int
+  managingAgentId Int?
+  tenantName     String
+  tenantEmail    String?
+  tenantPhone    String?
+  monthlyRent    Float
+  depositHeld    Float     @default(0)
+  dueDay         Int       @default(1)
+  startDate      DateTime
+  endDate        DateTime?
+  status         String    @default("ACTIVE") // ACTIVE | ENDED | TERMINATED
+  notes          String?
+  createdById    Int
+  createdAt      DateTime  @default(now())
+  charges        RentCharge[]
+
+  @@index([propertyId])
+  @@index([status])
+}
+
+model RentCharge {
+  id             Int       @id @default(autoincrement())
+  leaseId        Int
+  period         String // "2026-02"
+  amountDue      Float
+  amountReceived Float     @default(0)
+  dueDate        DateTime
+  receivedAt     DateTime?
+  reference      String?
+  status         String    @default("DUE") // DUE | PARTIAL | PAID | OVERDUE
+  createdAt      DateTime  @default(now())
+  lease          Lease     @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+
+  @@unique([leaseId, period])
+  @@index([status])
+}
+
+/// A managing agent's monthly remittance statement: gross rent collected, their fee, net paid to the SPV.
+model AgentRemittance {
+  id             Int       @id @default(autoincrement())
+  propertyId     Int
+  managingAgentId Int
+  period         String
+  grossRent      Float
+  agentFee       Float
+  otherDeductions Float    @default(0)
+  netRemitted    Float
+  reference      String?
+  statementUrl   String?
+  receivedAt     DateTime
+  recordedById   Int
+  reconciledAt   DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([propertyId, managingAgentId, period])
+  @@index([propertyId])
+}
+
 model PlatformRevenue {
   id          Int      @id @default(autoincrement())
   feeType     String // CAPITAL_RAISE | DISTRIBUTION | SECONDARY_TRADE | SOURCING
@@ -2365,6 +2472,10 @@ model PlatformRevenue {
   feeAmount   Float // realized platform fee (ZAR)
   currency    String   @default("ZAR")
   description String?
+  // ACCRUED = earned but not yet received; COLLECTED = deducted at source / swept to the platform
+  collectionStatus String   @default("ACCRUED")
+  collectedAt      DateTime?
+  collectionRef    String?
   createdAt   DateTime @default(now())
 
   property Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)

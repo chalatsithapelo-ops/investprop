@@ -59,6 +59,7 @@ export const CHART_OF_ACCOUNTS: readonly ChartAccount[] = [
   { code: "2400", name: "Senior Debt", type: "LIABILITY", normalBalance: "CREDIT" },
   { code: "2410", name: "Interest Payable", type: "LIABILITY", normalBalance: "CREDIT" },
   { code: "2500", name: "Deferred Tax Liability", type: "LIABILITY", normalBalance: "CREDIT" },
+  { code: "2600", name: "Accounts Payable (contractors)", type: "LIABILITY", normalBalance: "CREDIT" },
   // Equity
   { code: "3000", name: "Investor Capital", type: "EQUITY", normalBalance: "CREDIT" },
   { code: "3100", name: "Sponsor / Promote Capital", type: "EQUITY", normalBalance: "CREDIT" },
@@ -72,6 +73,8 @@ export const CHART_OF_ACCOUNTS: readonly ChartAccount[] = [
   { code: "5200", name: "Finance Costs", type: "EXPENSE", normalBalance: "DEBIT" },
   { code: "5300", name: "Income Tax Expense", type: "EXPENSE", normalBalance: "DEBIT" },
   { code: "5400", name: "Platform Management Fees", type: "EXPENSE", normalBalance: "DEBIT" },
+  { code: "5500", name: "Property Operating Expenses", type: "EXPENSE", normalBalance: "DEBIT" },
+  { code: "5600", name: "Managing Agent Fees", type: "EXPENSE", normalBalance: "DEBIT" },
 ] as const;
 
 const ACCOUNT_BY_CODE = new Map(CHART_OF_ACCOUNTS.map((a) => [a.code, a]));
@@ -107,6 +110,13 @@ export type JournalEntryKind =
   | "INTEREST_CAPITALISED"
   | "FINANCE_COST"
   | "DEFERRED_TAX"
+  | "CONTRACTOR_INVOICE"
+  | "CONTRACTOR_PAYMENT"
+  | "RETENTION_RELEASE"
+  | "RENT_RECEIVED"
+  | "AGENT_REMITTANCE"
+  | "UNIT_SALE"
+  | "FEE_COLLECTION"
   | "REVERSAL"
   | "MANUAL";
 

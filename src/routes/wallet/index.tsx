@@ -43,6 +43,7 @@ const fmtDate = (d: string | Date) =>
 const TXN_META: Record<string, { label: string; incoming: boolean }> = {
   DEPOSIT: { label: "Wallet funding", incoming: true },
   TRADE_CREDIT: { label: "Trade proceeds", incoming: true },
+  DISTRIBUTION: { label: "Investment distribution", incoming: true },
   REFUND: { label: "Refund", incoming: true },
   WITHDRAWAL: { label: "Withdrawal", incoming: false },
   TRADE_DEBIT: { label: "Trade settlement", incoming: false },
@@ -92,7 +93,21 @@ function WalletPage() {
   // Manager review
   const [reviewingId, setReviewingId] = useState<number | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
+  const [payRef, setPayRef] = useState("");
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
+
+  const bankQuery = useQuery({
+    ...(trpc as any).getMyBankDetails.queryOptions({ authToken: authToken ?? "" }),
+    enabled: !!authToken,
+  });
+  const savedBank = bankQuery.data as any;
+  useEffect(() => {
+    if (!savedBank?.bankName) return;
+    setBankName((v) => v || savedBank.bankName);
+    setAccountNumber((v) => v || savedBank.accountNumber || "");
+    setAccountName((v) => v || savedBank.accountHolder || "");
+    setBranchCode((v) => v || savedBank.branchCode || "");
+  }, [savedBank?.bankName]);
 
   // ─── Queries ────────────────────────────────────────────────
   const walletQuery = useQuery({
@@ -217,9 +232,13 @@ function WalletPage() {
   }
 
   // ─── Review withdrawal (manager) ────────────────────────────
-  async function handleReview(withdrawalId: number, action: "MARK_PAID" | "REJECT") {
+  async function handleReview(withdrawalId: number, action: "MARK_PAID" | "SEND_PAYSTACK" | "REJECT") {
     if (action === "REJECT" && !reviewNotes.trim()) {
       toast.error("Provide a reason for rejection");
+      return;
+    }
+    if (action === "MARK_PAID" && payRef.trim().length < 3) {
+      toast.error("Enter the bank/EFT reference you used to pay this withdrawal");
       return;
     }
     setReviewSubmitting(true);
@@ -229,10 +248,18 @@ function WalletPage() {
         withdrawalId,
         action,
         reviewNotes: reviewNotes.trim() || undefined,
+        paymentReference: action === "MARK_PAID" ? payRef.trim() : undefined,
       });
-      toast.success(action === "MARK_PAID" ? "Marked as paid." : "Withdrawal rejected, funds returned.");
+      toast.success(
+        action === "MARK_PAID"
+          ? "Marked as paid."
+          : action === "SEND_PAYSTACK"
+            ? "Transfer sent via Paystack. It will complete automatically."
+            : "Withdrawal rejected, funds returned.",
+      );
       setReviewingId(null);
       setReviewNotes("");
+      setPayRef("");
       qc.invalidateQueries({ queryKey: trpc.getPendingWithdrawals.queryKey() });
     } catch (e: any) {
       toast.error(e.message ?? "Could not process withdrawal");
@@ -625,6 +652,23 @@ function WalletPage() {
                           {w.branchCode ? ` • Branch ${w.branchCode}` : ""}
                         </div>
                         <div className="mt-1 text-xs text-gray-500">Requested {fmtDate(w.createdAt)}</div>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {w.bankChanged && (
+                            <span className="rounded border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs text-red-400">
+                              Bank account changed – verify with the investor
+                            </span>
+                          )}
+                          {!w.holderMatchesName && (
+                            <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400">
+                              Account holder name differs from the investor&apos;s name
+                            </span>
+                          )}
+                          {w.payoutMethod && (
+                            <span className="rounded border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-xs text-blue-400">
+                              {w.payoutMethod === "PAYSTACK" ? "Paystack transfer in flight" : "In a bank file – confirm once paid"}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <span className={`inline-block rounded border px-2 py-0.5 text-xs ${statusBadge(w.status)}`}>
                         {w.status}
@@ -636,17 +680,30 @@ function WalletPage() {
                         <textarea
                           value={reviewNotes}
                           onChange={(e) => setReviewNotes(e.target.value)}
-                          placeholder="Notes (required to reject — e.g. payout reference or reason)"
+                          placeholder="Notes (required to reject, or to pay a changed bank account – record how you verified it)"
                           rows={2}
                           className="w-full rounded-lg border border-gray-200/10 bg-navy-900 px-3 py-2 text-sm text-gray-900 outline-none focus:border-indigo-500"
                         />
+                        <input
+                          value={payRef}
+                          onChange={(e) => setPayRef(e.target.value)}
+                          placeholder="Bank/EFT reference (required to mark as paid)"
+                          className="w-full rounded-lg border border-gray-200/10 bg-navy-900 px-3 py-2 text-sm text-gray-900 outline-none focus:border-indigo-500"
+                        />
                         <div className="flex flex-wrap gap-2">
+                          <button
+                            onClick={() => handleReview(w.id, "SEND_PAYSTACK")}
+                            disabled={reviewSubmitting || w.status === "PROCESSING"}
+                            className="flex items-center gap-1 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                          >
+                            <ArrowUpRight className="h-4 w-4" /> Send via Paystack
+                          </button>
                           <button
                             onClick={() => handleReview(w.id, "MARK_PAID")}
                             disabled={reviewSubmitting}
                             className="flex items-center gap-1 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-500 disabled:opacity-50"
                           >
-                            <CheckCircle className="h-4 w-4" /> Mark as paid
+                            <CheckCircle className="h-4 w-4" /> Mark as paid (EFT done)
                           </button>
                           <button
                             onClick={() => handleReview(w.id, "REJECT")}

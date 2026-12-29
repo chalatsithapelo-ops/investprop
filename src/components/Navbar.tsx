@@ -59,6 +59,7 @@ const navGroups: NavGroup[] = [
     icon: Banknote,
     matchLabels: [
       "Payments",
+      "Money Operations",
       "Property Financials",
       "Distributions & Voting",
       "Share Marketplace",

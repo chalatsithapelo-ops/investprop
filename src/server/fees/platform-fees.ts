@@ -9,6 +9,16 @@ import { db } from "~/server/db";
 
 export const PLATFORM_FEE_CONFIG_ID = 1;
 
+/** Fees deducted from a payout, wallet or Paystack charge, so the platform already holds the money. */
+export const AT_SOURCE_FEE_TYPES: ReadonlySet<string> = new Set([
+  "DISTRIBUTION",
+  "JV_PROMOTE",
+  "SECONDARY_TRADE",
+  "SECONDARY_TRADE_BUYER",
+  "WITHDRAWAL",
+  "SUBSCRIPTION",
+]);
+
 export type PlatformFeeType =
   | "CAPITAL_RAISE"
   | "DISTRIBUTION"
@@ -144,6 +154,8 @@ export type RecordPlatformFeeArgs = {
   feeAmount?: number;
   propertyId?: number | null;
   description?: string;
+  /** True when the fee is deducted at source (already received), false/omitted when only accrued. */
+  collected?: boolean;
   /** Optional Prisma transaction client so the fee write joins an outer tx. */
   tx?: Prisma.TransactionClient;
 };
@@ -174,6 +186,9 @@ export async function recordPlatformFee(
         feeBps: args.feeBps,
         feeAmount,
         description: args.description ?? null,
+        ...(args.collected ?? AT_SOURCE_FEE_TYPES.has(args.feeType as string)
+          ? { collectionStatus: "COLLECTED", collectedAt: new Date(), collectionRef: "deducted-at-source" }
+          : {}),
       },
     });
     return feeAmount;

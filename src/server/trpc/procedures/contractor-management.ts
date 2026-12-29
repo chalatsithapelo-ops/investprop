@@ -4,6 +4,21 @@ import { db } from "~/server/db";
 import { baseProcedure } from "~/server/trpc/main";
 import { getAuthenticatedUser, requireAuthenticatedUser } from "~/server/trpc/auth-helpers";
 import { createNotification } from "./notifications";
+import { createAuditLog } from "./audit-log";
+import { checkInvoiceGuard, requiresSecondPerson, splitInvoicePayment } from "~/money-controls";
+import { postContractorInvoiceApproved, postContractorInvoicePaid, postRetentionRelease } from "~/server/accounting/auto-post-ops";
+
+/** Invoiced ex-VAT to date on a work order (every non-rejected invoice except `excludeId`) and approved variations. */
+async function invoiceTotals(workOrderId: number, excludeId?: number) {
+  const [others, variations] = await Promise.all([
+    db.contractorInvoice.aggregate({
+      where: { workOrderId, status: { not: "REJECTED" }, ...(excludeId ? { id: { not: excludeId } } : {}) },
+      _sum: { amount: true },
+    }),
+    db.variationOrder.aggregate({ where: { workOrderId, status: "APPROVED" }, _sum: { costImpact: true } }),
+  ]);
+  return { invoicedToDate: others._sum.amount ?? 0, approvedVariationTotal: variations._sum.costImpact ?? 0 };
+}
 
 // ─── Contractor Profiles ────────────────────────────────────────
 
@@ -425,6 +440,24 @@ export const submitContractorInvoice = baseProcedure
     if (!wo || wo.contractorProfileId !== profile.id) {
       throw new TRPCError({ code: "FORBIDDEN", message: "Not your work order" });
     }
+    if (["CANCELLED"].includes(wo.status)) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "This work order was cancelled; invoices cannot be submitted." });
+    }
+
+    // Scope control: total invoiced may not exceed the agreed amount plus approved variations.
+    const totals = await invoiceTotals(wo.id);
+    const guard = checkInvoiceGuard({
+      agreedAmount: wo.agreedAmount,
+      approvedVariationTotal: totals.approvedVariationTotal,
+      invoicedToDate: totals.invoicedToDate,
+      invoiceAmount: input.amount,
+    });
+    if (!guard.ok) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: `This invoice (R${input.amount.toLocaleString("en-ZA")}) exceeds what is left on the work order (R${guard.remaining.toLocaleString("en-ZA")} of R${guard.ceiling.toLocaleString("en-ZA")}). Request a variation order first.`,
+      });
+    }
 
     return db.contractorInvoice.create({
       data: {
@@ -477,9 +510,72 @@ export const reviewContractorInvoice = baseProcedure
     status: z.enum(["UNDER_REVIEW", "APPROVED", "REJECTED", "PAID"]),
     reviewNotes: z.string().optional(),
     paymentReference: z.string().optional(),
+    paymentProofUrl: z.string().optional(),
+    /** Admin-only: pay an invoice that the same person approved (documented reason). */
+    overrideReason: z.string().optional(),
   }))
   .mutation(async ({ input }) => {
     const user = await requireAuthenticatedUser(input.authToken, ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"]);
+    const existing = await db.contractorInvoice.findUnique({
+      where: { id: input.invoiceId },
+      include: { workOrder: true, contractorProfile: true },
+    });
+    if (!existing) throw new TRPCError({ code: "NOT_FOUND", message: "Invoice not found" });
+
+    const warnings: string[] = [];
+    const extra: Record<string, unknown> = {};
+
+    if (input.status === "APPROVED") {
+      if (!["SUBMITTED", "UNDER_REVIEW"].includes(existing.status)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: `Invoice is ${existing.status} and cannot be approved.` });
+      }
+      const totals = await invoiceTotals(existing.workOrderId, existing.id);
+      const guard = checkInvoiceGuard({
+        agreedAmount: existing.workOrder.agreedAmount,
+        approvedVariationTotal: totals.approvedVariationTotal,
+        invoicedToDate: totals.invoicedToDate,
+        invoiceAmount: existing.amount,
+      });
+      if (!guard.ok) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `Approving this invoice would exceed the work order by R${guard.overBy.toLocaleString("en-ZA")}. Approve a variation order first.`,
+        });
+      }
+      const split = splitInvoicePayment({
+        amount: existing.amount,
+        taxAmount: existing.taxAmount,
+        retentionPercent: existing.workOrder.retentionPercent,
+      });
+      Object.assign(extra, { retentionHeld: split.retentionHeld, netPayable: split.netPayable, approvedById: user.id, approvedAt: new Date() });
+    }
+
+    if (input.status === "PAID") {
+      if (existing.status !== "APPROVED") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Only an APPROVED invoice can be marked paid." });
+      }
+      if (!input.paymentReference || input.paymentReference.trim().length < 3) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Enter the bank/EFT payment reference to mark this invoice paid." });
+      }
+      const cp = existing.contractorProfile;
+      if (cp.taxClearanceExpiry && cp.taxClearanceExpiry < new Date()) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "The contractor's SARS tax clearance has expired. Obtain a fresh tax compliance status before paying." });
+      }
+      if (!cp.taxClearanceExpiry) warnings.push("No SARS tax clearance on file for this contractor.");
+      if (!cp.bankAccountNumber) warnings.push("No bank account on the contractor profile - confirm the payee details.");
+      if (requiresSecondPerson(existing.netPayable || existing.totalAmount) && existing.approvedById === user.id) {
+        const reason = input.overrideReason?.trim() ?? "";
+        if (!(user.role === "ADMIN" && reason.length >= 10)) {
+          throw new TRPCError({
+            code: "FORBIDDEN",
+            message: "Payments of R100,000 or more must be released by a different person from the approver. (An admin may override with a written reason.)",
+          });
+        }
+        warnings.push("Released by the same person who approved it (admin override recorded).");
+      }
+      Object.assign(extra, { paidById: user.id, paymentProofUrl: input.paymentProofUrl ?? null });
+    }
+
     const invoice = await db.contractorInvoice.update({
       where: { id: input.invoiceId },
       data: {
@@ -487,12 +583,27 @@ export const reviewContractorInvoice = baseProcedure
         reviewNotes: input.reviewNotes,
         reviewedById: user.id,
         reviewedAt: new Date(),
-        ...(input.status === "PAID" ? { paidAt: new Date(), paymentReference: input.paymentReference } : {}),
+        ...(input.status === "PAID" ? { paidAt: new Date(), paymentReference: input.paymentReference?.trim() } : {}),
+        ...extra,
       },
       include: {
         contractorProfile: { select: { userId: true } },
         workOrder: { select: { propertyId: true } },
       },
+    });
+
+    try {
+      if (input.status === "APPROVED") await postContractorInvoiceApproved(invoice.id, user.id);
+      if (input.status === "PAID") await postContractorInvoicePaid(invoice.id, user.id);
+    } catch (err) {
+      console.error("[ledger] contractor invoice auto-post failed:", err);
+    }
+    await createAuditLog(user.id, `CONTRACTOR_INVOICE_${input.status}`, "ContractorInvoice", invoice.id, {
+      amount: invoice.amount,
+      retentionHeld: invoice.retentionHeld,
+      netPayable: invoice.netPayable,
+      paymentReference: invoice.paymentReference,
+      warnings,
     });
 
     // Notify the contractor of the invoice outcome
@@ -514,7 +625,60 @@ export const reviewContractorInvoice = baseProcedure
       );
     }
 
-    return invoice;
+    return { ...invoice, warnings };
+  });
+
+// ─── Retention release (after practical completion) ───────────────────────────────────────────
+
+export const releaseRetention = baseProcedure
+  .input(z.object({
+    authToken: z.string(),
+    workOrderId: z.number(),
+    paymentReference: z.string().min(3, "Enter the bank/EFT reference for the retention payment"),
+    notes: z.string().optional(),
+  }))
+  .mutation(async ({ input }) => {
+    const user = await requireAuthenticatedUser(input.authToken, ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"]);
+    const wo = await db.workOrder.findUnique({
+      where: { id: input.workOrderId },
+      include: { contractorProfile: { select: { userId: true } }, invoices: true },
+    });
+    if (!wo) throw new TRPCError({ code: "NOT_FOUND", message: "Work order not found" });
+    if (wo.status !== "COMPLETED") {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Retention can only be released once the work order is COMPLETED." });
+    }
+    const unpaid = wo.invoices.filter((i) => ["SUBMITTED", "UNDER_REVIEW", "APPROVED"].includes(i.status));
+    if (unpaid.length > 0) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: `${unpaid.length} invoice(s) are still unpaid. Settle or reject them before releasing retention.` });
+    }
+    const held = Math.round(wo.invoices.filter((i) => i.status === "PAID").reduce((s, i) => s + i.retentionHeld, 0) * 100) / 100;
+    const outstanding = Math.round((held - wo.retentionReleasedAmount) * 100) / 100;
+    if (outstanding <= 0) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "There is no retention left to release on this work order." });
+    }
+    await db.workOrder.update({
+      where: { id: wo.id },
+      data: {
+        retentionReleasedAt: new Date(),
+        retentionReleasedAmount: wo.retentionReleasedAmount + outstanding,
+        retentionReleaseRef: input.paymentReference.trim(),
+      },
+    });
+    try {
+      await postRetentionRelease({ workOrderId: wo.id, propertyId: wo.propertyId, amount: outstanding, ref: input.paymentReference.trim() }, user.id);
+    } catch (err) {
+      console.error("[ledger] retention release auto-post failed:", err);
+    }
+    await createAuditLog(user.id, "RETENTION_RELEASED", "WorkOrder", wo.id, { amount: outstanding, reference: input.paymentReference, notes: input.notes });
+    createNotification(
+      wo.contractorProfile.userId,
+      "Retention released",
+      `Retention of R${outstanding.toLocaleString("en-ZA")} on work order "${wo.title}" has been released. Ref: ${input.paymentReference}.`,
+      "SUCCESS",
+      "PROPERTY",
+      wo.propertyId,
+    );
+    return { success: true, released: outstanding };
   });
 
 // ─── Contractor's Own Profile ───────────────────────────────────

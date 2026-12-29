@@ -82,15 +82,27 @@ function DistributionsPage() {
   const proposalsArr = Array.isArray(proposals) ? proposals : [];
 
   const handleCreateDistribution = async () => {
+    const payload = {
+      authToken: authToken ?? "",
+      propertyId: createForm.propertyId,
+      type: "RENTAL_INCOME" as const,
+      grossAmount: createForm.totalAmount,
+      description: createForm.description,
+    };
     try {
-      await trpcClient.createDistribution.mutate({
-        authToken: authToken ?? "",
-        propertyId: createForm.propertyId,
-        type: "RENTAL_INCOME",
-        grossAmount: createForm.totalAmount,
-        description: createForm.description,
-      });
-      toast.success("Distribution created successfully");
+      try {
+        await trpcClient.createDistribution.mutate(payload);
+      } catch (e: any) {
+        // Only an admin may exceed recorded distributable cash, and only with a written reason.
+        if (user?.role === "ADMIN" && String(e?.message).includes("exceeds the cash recorded")) {
+          const reason = window.prompt(`${e.message}\n\nAdmin override: enter the reason (10+ characters) to proceed anyway.`);
+          if (!reason || reason.trim().length < 10) throw e;
+          await trpcClient.createDistribution.mutate({ ...payload, capOverrideReason: reason.trim() });
+        } else {
+          throw e;
+        }
+      }
+      toast.success("Distribution created. A second person must release it.");
       queryClient.invalidateQueries({ queryKey: trpc.getDistributions.queryKey() });
       queryClient.invalidateQueries({ queryKey: trpc.getMyDistributions.queryKey() });
       setShowCreateForm(false);
@@ -103,8 +115,18 @@ function DistributionsPage() {
   const handleExecuteDistribution = async (distributionId: number) => {
     setExecuting(distributionId);
     try {
-      await trpcClient.executeDistribution.mutate({ authToken: authToken ?? "", distributionId });
-      toast.success("Distribution executed — payouts sent");
+      try {
+        await trpcClient.executeDistribution.mutate({ authToken: authToken ?? "", distributionId });
+      } catch (e: any) {
+        if (user?.role === "ADMIN" && String(e?.message).includes("different person")) {
+          const reason = window.prompt("You created this distribution. Enter the reason you are releasing it yourself (10+ characters):");
+          if (!reason || reason.trim().length < 10) throw e;
+          await trpcClient.executeDistribution.mutate({ authToken: authToken ?? "", distributionId, selfApprovalReason: reason.trim() });
+        } else {
+          throw e;
+        }
+      }
+      toast.success("Distribution released — investor wallets credited");
       queryClient.invalidateQueries({ queryKey: trpc.getDistributions.queryKey() });
       queryClient.invalidateQueries({ queryKey: trpc.getMyDistributions.queryKey() });
     } catch (e: any) {

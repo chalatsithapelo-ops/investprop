@@ -1022,14 +1022,24 @@ function InvoicesTab({ authToken }: { authToken: string }) {
   const invoicesQuery = useQuery(trpc.getContractorInvoices.queryOptions({ authToken }));
 
   const handleReviewInvoice = async (invoiceId: number, status: "APPROVED" | "REJECTED" | "PAID") => {
+    let paymentReference: string | undefined;
+    if (status === "PAID") {
+      const ref = window.prompt("Enter the bank/EFT payment reference for this payment (required)");
+      if (!ref || ref.trim().length < 3) {
+        toast.error("A bank/EFT payment reference is required to mark an invoice paid");
+        return;
+      }
+      paymentReference = ref.trim();
+    }
     try {
-      await trpcClient.reviewContractorInvoice.mutate({
+      const res: any = await trpcClient.reviewContractorInvoice.mutate({
         authToken,
         invoiceId,
         status,
-        paymentReference: status === "PAID" ? `PAY-${Date.now()}` : undefined,
+        paymentReference,
       });
       toast.success(`Invoice ${status.toLowerCase()}`);
+      for (const w of res?.warnings ?? []) toast(w, { icon: "⚠️" });
       queryClient.invalidateQueries({ queryKey: trpc.getContractorInvoices.queryKey() });
     } catch (e: any) {
       toast.error(e.message || "Failed to review invoice");
@@ -1078,7 +1088,14 @@ function InvoicesTab({ authToken }: { authToken: string }) {
                   <td className="px-4 py-3 text-gray-700">{inv.workOrder.property.title}</td>
                   <td className="px-4 py-3 text-gray-700">R {inv.amount.toLocaleString()}</td>
                   <td className="px-4 py-3 text-gray-700">R {inv.taxAmount.toLocaleString()}</td>
-                  <td className="px-4 py-3 font-medium text-gold-600">R {inv.totalAmount.toLocaleString()}</td>
+                  <td className="px-4 py-3 font-medium text-gold-600">
+                    R {inv.totalAmount.toLocaleString()}
+                    {inv.retentionHeld > 0 && (
+                      <div className="text-xs font-normal text-gray-500">
+                        Retention R {inv.retentionHeld.toLocaleString()} held · Pay R {inv.netPayable.toLocaleString()}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[inv.status]}`}>{inv.status}</span>
                   </td>

@@ -22,6 +22,7 @@ type WalletTxnType =
   | "WITHDRAWAL"
   | "TRADE_DEBIT"
   | "TRADE_CREDIT"
+  | "DISTRIBUTION"
   | "FEE"
   | "REFUND"
   | "ADJUSTMENT";

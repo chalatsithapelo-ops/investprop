@@ -10,6 +10,9 @@ import { getOrCreateWallet, creditWallet, debitWallet } from "~/server/wallet/wa
 import { confirmWalletDeposit } from "~/server/wallet/deposits";
 import { randsToCents, centsToRands, computeWithdrawalFeeCents } from "~/wallet-calculations";
 import { getFeeConfig, recordPlatformFee } from "~/server/fees/platform-fees";
+import { bankDetailsChanged, validateBankDetails } from "~/money-controls";
+import { paystackConfigured, sendBankTransfer } from "~/server/paystack/transfers";
+import { failWithdrawalAndRefund, finaliseWithdrawalPaid } from "~/server/wallet/withdrawals";
 
 // ═══════════════════════════════════════════════════════════════
 //  In-app Wallet
@@ -194,7 +197,69 @@ export const verifyWalletDeposit = baseProcedure
     };
   });
 
-// ─── Request a withdrawal (seller cashes out) ──────────────────
+// ─── Saved payout bank account ───────────────────────────────────────────────
+
+export const getMyBankDetails = baseProcedure
+  .input(z.object({ authToken: z.string() }))
+  .query(async ({ input }) => {
+    const user = await getAuthenticatedUser(input.authToken);
+    const u = await db.user.findUnique({
+      where: { id: user.id },
+      select: { bankName: true, bankAccountNumber: true, bankBranchCode: true, bankAccountHolder: true, bankAccountType: true, bankVerifiedAt: true },
+    });
+    return {
+      bankName: u?.bankName ?? null,
+      accountNumberMasked: u?.bankAccountNumber ? `****${u.bankAccountNumber.slice(-4)}` : null,
+      accountNumber: u?.bankAccountNumber ?? null,
+      branchCode: u?.bankBranchCode ?? null,
+      accountHolder: u?.bankAccountHolder ?? null,
+      accountType: u?.bankAccountType ?? null,
+      verified: !!u?.bankVerifiedAt,
+    };
+  });
+
+export const saveMyBankDetails = baseProcedure
+  .input(
+    z.object({
+      authToken: z.string(),
+      bankName: z.string().min(2),
+      accountNumber: z.string().min(4),
+      accountHolder: z.string().min(2),
+      branchCode: z.string().optional(),
+      accountType: z.enum(["CHEQUE", "SAVINGS", "TRANSMISSION"]).optional(),
+    }),
+  )
+  .mutation(async ({ input }) => {
+    const user = await getAuthenticatedUser(input.authToken);
+    const v = validateBankDetails({
+      bankName: input.bankName,
+      accountNumber: input.accountNumber,
+      branchCode: input.branchCode,
+      accountHolder: input.accountHolder,
+    });
+    if (!v.ok) throw new TRPCError({ code: "BAD_REQUEST", message: v.errors.join(" ") });
+    const prev = await db.user.findUnique({ where: { id: user.id }, select: { bankName: true, bankAccountNumber: true } });
+    const changed = bankDetailsChanged(prev, { bankName: input.bankName, accountNumber: v.accountNumber });
+    await db.user.update({
+      where: { id: user.id },
+      data: {
+        bankName: input.bankName.trim(),
+        bankAccountNumber: v.accountNumber,
+        bankBranchCode: v.branchCode,
+        bankAccountHolder: input.accountHolder.trim(),
+        bankAccountType: input.accountType ?? null,
+        bankDetailsUpdatedAt: new Date(),
+        ...(changed ? { bankVerifiedAt: null } : {}),
+      },
+    });
+    await createAuditLog(user.id, changed ? "BANK_DETAILS_CHANGED" : "BANK_DETAILS_SAVED", "User", user.id, {
+      bankName: input.bankName,
+      last4: v.accountNumber.slice(-4),
+    });
+    return { success: true, changed };
+  });
+
+// ─── Request a withdrawal (seller cashes out) ──────────────────────────────────────
 
 export const requestWithdrawal = baseProcedure
   .input(
@@ -213,6 +278,32 @@ export const requestWithdrawal = baseProcedure
     if (amountCents < MIN_WITHDRAWAL_CENTS) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "Minimum withdrawal is R100" });
     }
+
+    // Bank details must be well-formed. A change from the account on file is
+    // flagged for the reviewer (the classic account-takeover cash-out pattern).
+    const bank = validateBankDetails({
+      bankName: input.bankName,
+      accountNumber: input.accountNumber,
+      branchCode: input.branchCode,
+      accountHolder: input.accountName,
+    });
+    if (!bank.ok) throw new TRPCError({ code: "BAD_REQUEST", message: bank.errors.join(" ") });
+    const onFile = await db.user.findUnique({
+      where: { id: user.id },
+      select: { bankName: true, bankAccountNumber: true, bankVerifiedAt: true },
+    });
+    const bankChanged = bankDetailsChanged(onFile, { bankName: input.bankName, accountNumber: bank.accountNumber });
+    await db.user.update({
+      where: { id: user.id },
+      data: {
+        bankName: input.bankName.trim(),
+        bankAccountNumber: bank.accountNumber,
+        bankBranchCode: bank.branchCode,
+        bankAccountHolder: input.accountName.trim(),
+        bankDetailsUpdatedAt: new Date(),
+        ...(bankChanged ? { bankVerifiedAt: null } : {}),
+      },
+    });
     const reference = `wd-${user.id}-${Date.now()}`;
 
     // Platform withdrawal fee (flat + %). The full gross is reserved from the
@@ -236,9 +327,10 @@ export const requestWithdrawal = baseProcedure
           netCents,
           status: "REQUESTED",
           bankName: input.bankName,
-          accountNumber: input.accountNumber,
+          accountNumber: bank.accountNumber,
           accountName: input.accountName,
-          branchCode: input.branchCode ?? null,
+          branchCode: bank.branchCode,
+          bankChanged,
           reference,
         },
       });
@@ -326,10 +418,20 @@ export const getPendingWithdrawals = baseProcedure
       accountNumber: w.accountNumber,
       accountName: w.accountName,
       branchCode: w.branchCode,
+      bankChanged: w.bankChanged,
+      payoutMethod: w.payoutMethod,
+      holderMatchesName: holderMatches(w.accountName, w.user.name),
       investor: w.user,
       createdAt: w.createdAt,
     }));
   });
+
+function holderMatches(holder: string | null, name: string): boolean {
+  if (!holder) return false;
+  const tokens = (s: string) => s.toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/).filter((t) => t.length > 1);
+  const h = new Set(tokens(holder));
+  return tokens(name).some((t) => h.has(t));
+}
 
 // ─── Review a withdrawal (manager) ─────────────────────────────
 
@@ -338,8 +440,10 @@ export const reviewWithdrawal = baseProcedure
     z.object({
       authToken: z.string(),
       withdrawalId: z.number(),
-      action: z.enum(["MARK_PAID", "REJECT"]),
+      action: z.enum(["MARK_PAID", "SEND_PAYSTACK", "REJECT"]),
       reviewNotes: z.string().optional(),
+      /** Bank/EFT reference for a manual payment (recommended; used for reconciliation). */
+      paymentReference: z.string().optional(),
     }),
   )
   .mutation(async ({ input }) => {
@@ -352,77 +456,66 @@ export const reviewWithdrawal = baseProcedure
       throw new TRPCError({ code: "BAD_REQUEST", message: `Withdrawal is ${wd.status} and cannot be actioned` });
     }
 
-    if (input.action === "MARK_PAID") {
-      // Funds were already debited on request; just mark the payout complete and
-      // book the withdrawal fee as platform revenue.
+    if (input.action !== "REJECT" && wd.bankChanged && (input.reviewNotes?.trim().length ?? 0) < 5) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "The bank account changed since it was last verified. Confirm with the investor (call-back or bank letter) and record the check in the notes before paying.",
+      });
+    }
+
+    if (input.action === "SEND_PAYSTACK") {
+      if (!paystackConfigured()) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Paystack is not configured. Use the bank file or Mark paid instead." });
+      }
+      if (wd.status === "PROCESSING" && wd.paystackTransferCode) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A transfer is already in progress for this withdrawal." });
+      }
+      if (!wd.accountNumber || !wd.bankName || !wd.accountName) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Withdrawal is missing bank details." });
+      }
+      const sent = await sendBankTransfer({
+        accountName: wd.accountName,
+        accountNumber: wd.accountNumber,
+        bankName: wd.bankName,
+        amountCents: wd.netCents,
+        reference: `${wd.reference ?? `wd-${wd.id}`}-t${Date.now() % 1_000_000}`,
+        reason: `InvestProp withdrawal #${wd.id}`,
+      });
       await db.walletWithdrawal.update({
         where: { id: wd.id },
         data: {
-          status: "PAID",
+          status: "PROCESSING",
+          payoutMethod: "PAYSTACK",
+          paystackTransferCode: sent.transferCode,
           reviewedById: user.id,
           reviewedAt: new Date(),
           reviewNotes: input.reviewNotes ?? null,
-          processedAt: new Date(),
         },
       });
-      if (wd.feeCents > 0) {
-        try {
-          await recordPlatformFee({
-            feeType: "WITHDRAWAL",
-            sourceType: "WalletWithdrawal",
-            sourceId: wd.id,
-            baseAmount: centsToRands(wd.amountCents),
-            feeAmount: centsToRands(wd.feeCents),
-            description: `Wallet withdrawal fee — Withdrawal #${wd.id}`,
-          });
-        } catch (err) {
-          console.error("[platform-fees] withdrawal fee capture failed:", err);
-        }
-      }
-      await createNotification(
-        wd.userId,
-        "Withdrawal paid",
-        `Your withdrawal has been paid to ${wd.bankName}: R${centsToRands(wd.netCents).toFixed(2)} net (R${centsToRands(wd.amountCents).toFixed(2)} gross less R${centsToRands(wd.feeCents).toFixed(2)} fee).`,
-        "SUCCESS",
-        "INVESTMENT",
-      );
-      await createAuditLog(user.id, "MARK_WITHDRAWAL_PAID", "WalletWithdrawal", wd.id, {
-        amountRands: centsToRands(wd.amountCents),
-        feeRands: centsToRands(wd.feeCents),
+      await createAuditLog(user.id, "WITHDRAWAL_PAYSTACK_SENT", "WalletWithdrawal", wd.id, {
+        transferCode: sent.transferCode,
         netRands: centsToRands(wd.netCents),
       });
+      // Paystack confirms asynchronously (transfer.success / transfer.failed webhook).
+      if (sent.status === "success") await finaliseWithdrawalPaid(wd.id, { userId: user.id, method: "PAYSTACK" });
+      return { success: true, status: sent.status === "success" ? "PAID" : "PROCESSING" };
+    }
+
+    if (input.action === "MARK_PAID") {
+      // Funds were already debited on request. Record the bank reference (so the
+      // statement can be reconciled) and complete the payout.
+      const notes = [input.paymentReference ? `Bank ref: ${input.paymentReference}` : null, input.reviewNotes].filter(Boolean).join(" | ");
+      if (input.paymentReference) {
+        await db.walletWithdrawal.update({ where: { id: wd.id }, data: { reviewNotes: notes } });
+      }
+      await finaliseWithdrawalPaid(wd.id, { userId: user.id, notes: notes || null, method: "MANUAL" });
       return { success: true, status: "PAID" };
     }
 
     // REJECT — refund the reserved funds back to the wallet.
-    await db.$transaction(async (tx) => {
-      await creditWallet(tx, {
-        userId: wd.userId,
-        amountCents: wd.amountCents,
-        type: "REFUND",
-        reference: `wd-refund-${wd.id}`,
-        description: `Withdrawal #${wd.id} rejected — funds returned`,
-        withdrawalId: wd.id,
-      });
-      await tx.walletWithdrawal.update({
-        where: { id: wd.id },
-        data: {
-          status: "REJECTED",
-          reviewedById: user.id,
-          reviewedAt: new Date(),
-          reviewNotes: input.reviewNotes ?? null,
-        },
-      });
-    });
-    await createNotification(
-      wd.userId,
-      "Withdrawal rejected",
-      `Your withdrawal of R${centsToRands(wd.amountCents).toFixed(2)} was rejected and the funds returned to your wallet.${input.reviewNotes ? " Reason: " + input.reviewNotes : ""}`,
-      "WARNING",
-      "INVESTMENT",
-    );
-    await createAuditLog(user.id, "REJECT_WITHDRAWAL", "WalletWithdrawal", wd.id, {
-      reviewNotes: input.reviewNotes,
-    });
+    if (wd.paystackTransferCode && wd.status === "PROCESSING") {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "A Paystack transfer is in flight. Wait for it to succeed or fail before rejecting." });
+    }
+    await failWithdrawalAndRefund(wd.id, input.reviewNotes?.trim() || "Rejected by reviewer", "REJECTED", user.id);
     return { success: true, status: "REJECTED" };
   });

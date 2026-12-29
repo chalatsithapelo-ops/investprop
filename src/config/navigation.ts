@@ -497,6 +497,13 @@ export const mainNavigationLinks: NavigationLink[] = [
     description: "Payment gateway, transaction history & distribution payouts",
   },
   {
+    label: "Money Operations",
+    to: "/money-ops",
+    icon: Wallet,
+    roles: ["DEVELOPMENT_MANAGER", "PROJECT_MANAGER"],
+    description: "Bank files, rent roll, agent remittances, unit sales, fees and bank reconciliation",
+  },
+  {
     label: "Distressed Finder",
     to: "/distressed-finder",
     icon: Zap,
