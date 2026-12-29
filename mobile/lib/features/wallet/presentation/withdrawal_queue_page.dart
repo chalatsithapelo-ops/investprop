@@ -67,17 +67,28 @@ class _QueueCardState extends ConsumerState<_QueueCard> {
 
   Future<void> _review(String action) async {
     String? notes;
+    String? reference;
     if (action == 'REJECT') {
       notes = await _promptReason();
       if (notes == null) return;
+    } else if (action == 'MARK_PAID') {
+      final result = await _promptPayment();
+      if (result == null) return;
+      reference = result.$1;
+      notes = result.$2;
     } else {
+      if (_w.bankChanged) {
+        notes = await _promptVerificationNote();
+        if (notes == null) return;
+      }
+      if (!mounted) return;
       final ok = await showDialog<bool>(
         context: context,
         builder: (_) => AlertDialog(
-          title: const Text('Confirm payout'),
+          title: const Text('Send via Paystack'),
           content: Text(
-            'Confirm you have paid ${Fmt.money(_w.amountRands, detailed: true)} '
-            'to ${_w.accountName} at ${_w.bankName}?',
+            'Send ${Fmt.money(_w.amountRands, detailed: true)} (before fee) '
+            'to ${_w.accountName} at ${_w.bankName} through Paystack?',
           ),
           actions: [
             TextButton(
@@ -86,7 +97,7 @@ class _QueueCardState extends ConsumerState<_QueueCard> {
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Mark paid'),
+              child: const Text('Send'),
             ),
           ],
         ),
@@ -102,16 +113,18 @@ class _QueueCardState extends ConsumerState<_QueueCard> {
             withdrawalId: _w.id,
             action: action,
             reviewNotes: notes,
+            paymentReference: reference,
           );
       ref.invalidate(pendingWithdrawalsProvider);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            action == 'MARK_PAID'
-                ? 'Withdrawal marked as paid.'
-                : 'Withdrawal rejected and funds refunded.',
-          ),
+          content: Text(switch (action) {
+            'MARK_PAID' => 'Withdrawal marked as paid.',
+            'SEND_PAYSTACK' =>
+              'Transfer sent via Paystack. It completes automatically.',
+            _ => 'Withdrawal rejected and funds refunded.',
+          }),
           backgroundColor: AppColors.success,
         ),
       );
@@ -122,6 +135,95 @@ class _QueueCardState extends ConsumerState<_QueueCard> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Bank/EFT reference (required) plus a verification note when the bank account changed.
+  Future<(String, String?)?> _promptPayment() {
+    final ref = TextEditingController();
+    final note = TextEditingController();
+    return showDialog<(String, String?)>(
+      context: context,
+      builder: (ctx) {
+        String? error;
+        return StatefulBuilder(
+          builder: (ctx, setLocal) => AlertDialog(
+            title: const Text('Confirm payout'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Confirm you have paid ${Fmt.money(_w.amountRands, detailed: true)} '
+                  'to ${_w.accountName} at ${_w.bankName}.',
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: ref,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: 'Bank/EFT reference',
+                    errorText: error,
+                  ),
+                ),
+                if (_w.bankChanged)
+                  TextField(
+                    controller: note,
+                    decoration: const InputDecoration(
+                      labelText: 'How you verified the changed account',
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (ref.text.trim().length < 3) {
+                    setLocal(() => error = 'Enter the payment reference');
+                    return;
+                  }
+                  Navigator.of(ctx).pop((
+                    ref.text.trim(),
+                    note.text.trim().isEmpty ? null : note.text.trim(),
+                  ));
+                },
+                child: const Text('Mark paid'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<String?> _promptVerificationNote() {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Bank account changed'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'How you verified the new account',
+            hintText: 'e.g. called the investor, bank letter checked',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<String?> _promptReason() {
@@ -209,10 +311,37 @@ class _QueueCardState extends ConsumerState<_QueueCard> {
             if (_w.branchCode != null && _w.branchCode!.isNotEmpty)
               _DetailRow(label: 'Branch code', value: _w.branchCode!),
             _DetailRow(label: 'Requested', value: Fmt.dateTime(_w.createdAt)),
+            if (_w.bankChanged)
+              const _FlagRow(
+                text: 'Bank account changed - verify with the investor first',
+                color: AppColors.danger,
+              ),
+            if (!_w.holderMatchesName)
+              const _FlagRow(
+                text: "Account holder name differs from the investor's name",
+                color: AppColors.warning,
+              ),
+            if (_w.payoutMethod != null)
+              _FlagRow(
+                text: _w.payoutMethod == 'PAYSTACK'
+                    ? 'Paystack transfer in flight'
+                    : 'In a bank file - confirm once paid',
+                color: AppColors.navy,
+              ),
             const SizedBox(height: 12),
             if (_busy)
               const Center(child: CircularProgressIndicator())
-            else
+            else ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: _w.status == 'PROCESSING' && _w.payoutMethod == 'PAYSTACK'
+                      ? null
+                      : () => _review('SEND_PAYSTACK'),
+                  child: const Text('Send via Paystack'),
+                ),
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -234,11 +363,32 @@ class _QueueCardState extends ConsumerState<_QueueCard> {
                   ),
                 ],
               ),
+            ],
           ],
         ),
       ),
     );
   }
+}
+
+class _FlagRow extends StatelessWidget {
+  const _FlagRow({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Text(
+      text,
+      style: TextStyle(
+        color: color,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 }
 
 class _DetailRow extends StatelessWidget {

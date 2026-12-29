@@ -29,6 +29,7 @@ class WalletTransaction {
     'WITHDRAWAL' => 'Withdrawal',
     'TRADE_DEBIT' => 'Share purchase',
     'TRADE_CREDIT' => 'Share sale',
+    'DISTRIBUTION' => 'Investment distribution',
     'FEE' => 'Fee',
     'REFUND' => 'Refund',
     'ADJUSTMENT' => 'Adjustment',
@@ -133,6 +134,9 @@ class PendingWithdrawal {
     required this.investorName,
     required this.investorCode,
     required this.createdAt,
+    this.bankChanged = false,
+    this.holderMatchesName = true,
+    this.payoutMethod,
   });
 
   final int id;
@@ -145,6 +149,15 @@ class PendingWithdrawal {
   final String investorName;
   final String? investorCode;
   final DateTime? createdAt;
+
+  /// The bank account differs from the one previously verified for this investor.
+  final bool bankChanged;
+
+  /// False when the account holder name shares no name with the investor.
+  final bool holderMatchesName;
+
+  /// MANUAL (in a bank file) or PAYSTACK (transfer in flight), once actioned.
+  final String? payoutMethod;
 
   factory PendingWithdrawal.fromJson(Map<String, dynamic> json) {
     final inv = json['investor'] is Map
@@ -161,8 +174,39 @@ class PendingWithdrawal {
       investorName: asString(inv['name'], 'Investor'),
       investorCode: inv['investorCode']?.toString(),
       createdAt: asDate(json['createdAt']),
+      bankChanged: json['bankChanged'] == true,
+      holderMatchesName: json['holderMatchesName'] != false,
+      payoutMethod: json['payoutMethod']?.toString(),
     );
   }
+}
+
+/// The investor's saved payout bank account.
+class SavedBankDetails {
+  const SavedBankDetails({
+    required this.bankName,
+    required this.accountNumber,
+    required this.accountHolder,
+    required this.branchCode,
+    required this.verified,
+  });
+
+  final String bankName;
+  final String accountNumber;
+  final String accountHolder;
+  final String branchCode;
+  final bool verified;
+
+  bool get isEmpty => bankName.isEmpty && accountNumber.isEmpty;
+
+  factory SavedBankDetails.fromJson(Map<String, dynamic> json) =>
+      SavedBankDetails(
+        bankName: asString(json['bankName']),
+        accountNumber: asString(json['accountNumber']),
+        accountHolder: asString(json['accountHolder']),
+        branchCode: asString(json['branchCode']),
+        verified: json['verified'] == true,
+      );
 }
 
 /// Result of starting a Paystack wallet deposit.

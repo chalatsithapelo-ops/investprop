@@ -93,8 +93,9 @@ class WalletRepository {
 
   Future<void> reviewWithdrawal({
     required int withdrawalId,
-    required String action, // MARK_PAID | REJECT
+    required String action, // MARK_PAID | SEND_PAYSTACK | REJECT
     String? reviewNotes,
+    String? paymentReference,
   }) async {
     await _client.mutation(
       'reviewWithdrawal',
@@ -103,7 +104,16 @@ class WalletRepository {
         'action': action,
         if (reviewNotes != null && reviewNotes.isNotEmpty)
           'reviewNotes': reviewNotes,
+        if (paymentReference != null && paymentReference.isNotEmpty)
+          'paymentReference': paymentReference,
       },
+    );
+  }
+
+  Future<SavedBankDetails> myBankDetails() async {
+    final data = await _client.query('getMyBankDetails', input: {});
+    return SavedBankDetails.fromJson(
+      data is Map ? Map<String, dynamic>.from(data) : const {},
     );
   }
 }
@@ -142,6 +152,12 @@ final withdrawalFeeScheduleProvider =
 
 final myWalletProvider = FutureProvider.autoDispose<Wallet>((ref) async {
   return ref.watch(walletRepositoryProvider).myWallet();
+});
+
+final myBankDetailsProvider = FutureProvider.autoDispose<SavedBankDetails>((
+  ref,
+) async {
+  return ref.watch(walletRepositoryProvider).myBankDetails();
 });
 
 final myWithdrawalsProvider = FutureProvider.autoDispose<List<MyWithdrawal>>((

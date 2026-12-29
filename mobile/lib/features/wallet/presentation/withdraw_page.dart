@@ -25,6 +25,8 @@ class _WithdrawPageState extends ConsumerState<WithdrawPage> {
   final _branchCode = TextEditingController();
   bool _busy = false;
   double _amountValue = 0;
+  bool _bankVerified = false;
+  bool _hasSavedBank = false;
 
   @override
   void initState() {
@@ -33,6 +35,20 @@ class _WithdrawPageState extends ConsumerState<WithdrawPage> {
       final v = double.tryParse(_amount.text.trim()) ?? 0;
       if (v != _amountValue) setState(() => _amountValue = v);
     });
+    ref
+        .read(myBankDetailsProvider.future)
+        .then((b) {
+          if (!mounted || b.isEmpty) return;
+          if (_bankName.text.isEmpty) _bankName.text = b.bankName;
+          if (_accountName.text.isEmpty) _accountName.text = b.accountHolder;
+          if (_accountNumber.text.isEmpty) _accountNumber.text = b.accountNumber;
+          if (_branchCode.text.isEmpty) _branchCode.text = b.branchCode;
+          setState(() {
+            _bankVerified = b.verified;
+            _hasSavedBank = true;
+          });
+        })
+        .catchError((_) {});
   }
 
   @override
@@ -87,6 +103,22 @@ class _WithdrawPageState extends ConsumerState<WithdrawPage> {
   String? _required(String? v) =>
       (v == null || v.trim().isEmpty) ? 'Required' : null;
 
+  String? _accountNumberRule(String? v) {
+    final digits = (v ?? '').replaceAll(RegExp(r'[\s-]'), '');
+    if (!RegExp(r'^\d{6,16}$').hasMatch(digits)) {
+      return 'Enter 6-16 digits';
+    }
+    return null;
+  }
+
+  String? _branchRule(String? v) {
+    final s = (v ?? '').trim();
+    if (s.isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(s)) {
+      return 'Branch code is 6 digits';
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -102,6 +134,21 @@ class _WithdrawPageState extends ConsumerState<WithdrawPage> {
               style: TextStyle(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 20),
+            if (_hasSavedBank)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Text(
+                  _bankVerified
+                      ? 'Your saved bank account is verified.'
+                      : 'Your saved bank account is not yet verified. Changing the account details triggers an extra security check before payout.',
+                  style: TextStyle(
+                    color: _bankVerified
+                        ? AppColors.success
+                        : AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
             TextFormField(
               controller: _amount,
               keyboardType: const TextInputType.numberWithOptions(
@@ -138,7 +185,7 @@ class _WithdrawPageState extends ConsumerState<WithdrawPage> {
               controller: _accountNumber,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Account number'),
-              validator: _required,
+              validator: _accountNumberRule,
             ),
             const SizedBox(height: 14),
             TextFormField(
@@ -147,6 +194,7 @@ class _WithdrawPageState extends ConsumerState<WithdrawPage> {
               decoration: const InputDecoration(
                 labelText: 'Branch code (optional)',
               ),
+              validator: _branchRule,
             ),
             const SizedBox(height: 16),
             _FeeBreakdown(gross: _amountValue),
