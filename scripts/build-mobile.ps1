@@ -29,7 +29,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $mobile = Join-Path $root "mobile"
 $apk = Join-Path $mobile "build\app\outputs\flutter-apk\app-release.apk"
-$pkg = "io.investprop.investprop_mobile"
+$pkg = "io.investprop.app"
 $adb = Join-Path $env:LOCALAPPDATA "Android\sdk\platform-tools\adb.exe"
 
 # Stamp a build ID so the installed APK is identifiable in-app and verifiable.

@@ -7,6 +7,25 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:724990596103:android:06fb9a748d88e9c20186a2",
+        "android_client_info": {
+          "package_name": "io.investprop.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB7ZzJUOgi1m-Q6e6VTREB7RlvR8j8VZlI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:724990596103:android:662f67cdc471ed920186a2",
         "android_client_info": {
           "package_name": "io.investprop.investprop_mobile"
