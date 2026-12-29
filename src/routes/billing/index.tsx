@@ -70,6 +70,7 @@ function BillingPage() {
 
   const handleCancel = async () => {
     if (!authToken) return;
+    if (!window.confirm("Cancel your subscription? You keep your plan until the end of the current period and will not be charged again.")) return;
     setCancelling(true);
     try {
       const res = await trpcClient.cancelSubscription.mutate({ authToken });
@@ -77,6 +78,20 @@ function BillingPage() {
       queryClient.invalidateQueries({ queryKey: trpc.getMySubscription.queryKey() });
     } catch (err: any) {
       toast.error(err?.message ?? "Could not cancel subscription.");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleResume = async () => {
+    if (!authToken) return;
+    setCancelling(true);
+    try {
+      await (trpcClient as any).resumeSubscription.mutate({ authToken });
+      toast.success("Your subscription will continue as normal.");
+      queryClient.invalidateQueries({ queryKey: trpc.getMySubscription.queryKey() });
+    } catch (err: any) {
+      toast.error(err?.message ?? "Could not resume subscription.");
     } finally {
       setCancelling(false);
     }
@@ -172,6 +187,15 @@ function BillingPage() {
               >
                 {sub?.tier === "FREE" ? "Upgrade plan" : "Change plan"}
               </Link>
+              {sub?.tier !== "FREE" && sub?.cancelAtPeriodEnd && (
+                <button
+                  onClick={handleResume}
+                  disabled={cancelling}
+                  className="rounded-lg border border-teal-300 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-60"
+                >
+                  {cancelling ? "Working…" : "Keep my subscription"}
+                </button>
+              )}
               {sub?.tier !== "FREE" && !sub?.cancelAtPeriodEnd && (
                 <button
                   onClick={handleCancel}

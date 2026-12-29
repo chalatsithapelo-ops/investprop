@@ -166,7 +166,7 @@ import { predictDistress, getLatestDistress, listDistressedPortfolio } from "~/s
 import { getSponsorTrackRecord } from "~/server/trpc/procedures/ai-sponsor-track";
 import { getPlatformTrackRecord } from "~/server/trpc/procedures/platform-track";
 // Phase 2: SaaS Subscriptions
-import { getSubscriptionPlans, getMySubscription, startFreeTrial, initializeSubscription, verifySubscription, cancelSubscription, getSubscriptionStats, syncPaystackPlans, upsertSubscriptionPlan } from "~/server/trpc/procedures/subscriptions";
+import { getSubscriptionPlans, getMySubscription, startFreeTrial, initializeSubscription, verifySubscription, cancelSubscription, resumeSubscription, getSubscriptionStats, syncPaystackPlans, upsertSubscriptionPlan } from "~/server/trpc/procedures/subscriptions";
 // Phase 3: Distressed standalone — alerts, referrals, market data
 import { getMyDistressedAlerts, upsertDistressedAlerts, runDistressedSubscriberAlerts } from "~/server/trpc/procedures/distressed-alerts";
 import { requestReferralIntro, getReferralPartners, upsertReferralPartner, getReferralLeads, updateReferralLead, getReferralSummary, getPartnerUsers, createPartnerUser, getMyPartnerLeads } from "~/server/trpc/procedures/referrals";
@@ -705,6 +705,7 @@ export const appRouter = createTRPCRouter({
   initializeSubscription,
   verifySubscription,
   cancelSubscription,
+  resumeSubscription,
   getSubscriptionStats,
   syncPaystackPlans,
   upsertSubscriptionPlan,

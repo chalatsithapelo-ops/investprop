@@ -4,6 +4,7 @@ import { env } from "~/server/env";
 import { db } from "~/server/db";
 import { getPrice } from "~/server/subscriptions/plans";
 import { activatePaidSubscription } from "~/server/subscriptions/activate";
+import { setPaystackSubscriptionEnabled } from "~/server/subscriptions/paystack-subscription";
 import { createAuditLog } from "~/server/trpc/procedures/audit-log";
 import { createNotification } from "~/server/trpc/procedures/notifications";
 import { confirmWalletDeposit } from "~/server/wallet/deposits";
@@ -50,6 +51,16 @@ async function handleChargeSuccess(data: Record<string, any>): Promise<string> {
       where: { paystackCustomerCode: customerCode },
     });
     if (sub && sub.tier !== "FREE") {
+      // The user cancelled: never silently extend access. Re-stop the recurring
+      // charge and flag the stray payment so it can be refunded.
+      if (sub.cancelAtPeriodEnd) {
+        await setPaystackSubscriptionEnabled(sub.paystackSubscriptionCode, false);
+        await createAuditLog(sub.userId, "CHARGED_AFTER_CANCEL", "Subscription", sub.id, {
+          reference,
+          amount: (data.amount ?? 0) / 100,
+        }).catch(() => {});
+        return "renewal ignored (subscription cancelled) - refund required";
+      }
       const renewalRef = reference ?? `renewal-${sub.userId}-${Date.now()}`;
       const amount = (data.amount ?? 0) / 100 || getPrice(sub.tier, sub.billingCycle);
 

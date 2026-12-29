@@ -14,6 +14,7 @@ import {
 } from "~/server/subscriptions/plans";
 import { getEffectiveSubscription, isStaff } from "~/server/subscriptions/subscription-service";
 import { activatePaidSubscription } from "~/server/subscriptions/activate";
+import { setPaystackSubscriptionEnabled } from "~/server/subscriptions/paystack-subscription";
 import type { SubscriptionTier } from "@prisma/client";
 
 // ═══════════════════════════════════════════════════════════════
@@ -316,17 +317,12 @@ export const cancelSubscription = baseProcedure
       throw new TRPCError({ code: "BAD_REQUEST", message: "No active subscription to cancel." });
     }
 
-    // Best-effort disable Paystack recurring charge if a code exists.
-    if (existing.paystackSubscriptionCode && env.PAYSTACK_SECRET_KEY) {
-      try {
-        await paystackRequest("/subscription/disable", "POST", {
-          code: existing.paystackSubscriptionCode,
-          token: existing.paystackCustomerCode,
-        });
-      } catch {
-        // Non-fatal — we still mark cancel-at-period-end locally.
-      }
+    if (existing.cancelAtPeriodEnd) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Your subscription is already set to cancel at the end of the period." });
     }
+
+    // Stop Paystack's recurring charge so the card is not billed again.
+    const paystackStopped = await setPaystackSubscriptionEnabled(existing.paystackSubscriptionCode, false);
 
     const updated = await db.subscription.update({
       where: { userId: user.id },
@@ -336,13 +332,36 @@ export const cancelSubscription = baseProcedure
     await createAuditLog(user.id, "CANCEL_SUBSCRIPTION", "Subscription", updated.id, {
       tier: updated.tier,
       effectiveAt: updated.currentPeriodEnd,
+      paystackStopped,
     });
 
     return {
       success: true,
       tier: updated.tier,
-      accessUntil: updated.currentPeriodEnd,
+      accessUntil: updated.currentPeriodEnd ?? updated.trialEndsAt,
     };
+  });
+
+// ─── Resume (undo a pending cancellation before the period ends) ───
+export const resumeSubscription = baseProcedure
+  .input(z.object({ authToken: z.string() }))
+  .mutation(async ({ input }) => {
+    const user = await getAuthenticatedUser(input.authToken);
+    const existing = await db.subscription.findUnique({ where: { userId: user.id } });
+    if (!existing || existing.tier === "FREE" || !existing.cancelAtPeriodEnd) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "There is no pending cancellation to undo." });
+    }
+    const end = existing.currentPeriodEnd ?? existing.trialEndsAt;
+    if (!end || end <= new Date()) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "This subscription has already ended. Please subscribe again." });
+    }
+    await setPaystackSubscriptionEnabled(existing.paystackSubscriptionCode, true);
+    const updated = await db.subscription.update({
+      where: { userId: user.id },
+      data: { cancelAtPeriodEnd: false, cancelledAt: null },
+    });
+    await createAuditLog(user.id, "RESUME_SUBSCRIPTION", "Subscription", updated.id, { tier: updated.tier });
+    return { success: true, tier: updated.tier };
   });
 
 // ─── Admin: subscription stats ─────────────────────────────────

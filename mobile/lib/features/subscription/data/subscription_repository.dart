@@ -16,6 +16,16 @@ class SubscriptionRepository {
     );
   }
 
+  /// Cancels at the end of the current period; access continues until then.
+  Future<void> cancel() async {
+    await _client.mutation('cancelSubscription', input: {});
+  }
+
+  /// Undoes a pending cancellation while the period is still running.
+  Future<void> resume() async {
+    await _client.mutation('resumeSubscription', input: {});
+  }
+
   Future<List<SubscriptionPlan>> plans() async {
     final data = await _client.query(
       'getSubscriptionPlans',

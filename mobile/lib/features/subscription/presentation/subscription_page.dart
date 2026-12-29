@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../config/env.dart';
 import '../../../config/theme.dart';
+import '../../../core/api/api_exception.dart';
 import '../../../core/format.dart';
 import '../../../widgets/async_value_widget.dart';
 import '../data/subscription_repository.dart';
@@ -45,58 +46,159 @@ class SubscriptionPage extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             children: [
               _CurrentPlanCard(sub: current),
+              if (!current.isFree) ...[
+                const SizedBox(height: 12),
+                _ManageSubscription(sub: current),
+              ],
               const SizedBox(height: 24),
               if (!Env.storeBuild) ...[
-              const Text(
-                'Available packages',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+                const Text(
+                  'Available packages',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              ...plans.when(
-                data: (list) => list
-                    .where((p) => !p.isFree || p.tier == current.tier)
-                    .map(
-                      (p) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _PlanCard(
-                          plan: p,
-                          isCurrent: p.tier == current.tier,
-                          onSelect: () => _openWeb(context, '/pricing'),
+                const SizedBox(height: 12),
+                ...plans.when(
+                  data: (list) => list
+                      .where((p) => !p.isFree || p.tier == current.tier)
+                      .map(
+                        (p) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _PlanCard(
+                            plan: p,
+                            isCurrent: p.tier == current.tier,
+                            onSelect: () => _openWeb(context, '/pricing'),
+                          ),
                         ),
-                      ),
-                    )
-                    .toList(),
-                loading: () => const [
-                  Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                ],
-                error: (_, __) => const [
-                  Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Could not load packages.'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: TextButton.icon(
-                  onPressed: () => _openWeb(context, '/pricing'),
-                  icon: const Icon(Icons.open_in_new, size: 18),
-                  label: const Text('Manage billing on the web'),
+                      )
+                      .toList(),
+                  loading: () => const [
+                    Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  ],
+                  error: (_, __) => const [
+                    Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('Could not load packages.'),
+                    ),
+                  ],
                 ),
-              ),
+                const SizedBox(height: 8),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => _openWeb(context, '/pricing'),
+                    icon: const Icon(Icons.open_in_new, size: 18),
+                    label: const Text('Manage billing on the web'),
+                  ),
+                ),
               ],
               const SizedBox(height: 24),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Lets the user cancel (at period end) or undo a pending cancellation. This
+/// runs against the API directly, so it also works in store builds where
+/// links to the web billing pages are hidden.
+class _ManageSubscription extends ConsumerStatefulWidget {
+  const _ManageSubscription({required this.sub});
+
+  final MySubscription sub;
+
+  @override
+  ConsumerState<_ManageSubscription> createState() =>
+      _ManageSubscriptionState();
+}
+
+class _ManageSubscriptionState extends ConsumerState<_ManageSubscription> {
+  bool _busy = false;
+
+  Future<void> _run({required bool cancel}) async {
+    if (cancel) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Cancel subscription?'),
+          content: const Text(
+            'You keep your plan until the end of the current period and '
+            'will not be charged again. You can change your mind before then.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Keep plan'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Cancel subscription'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    setState(() => _busy = true);
+    try {
+      final repo = ref.read(subscriptionRepositoryProvider);
+      if (cancel) {
+        await repo.cancel();
+      } else {
+        await repo.resume();
+      }
+      ref.invalidate(mySubscriptionProvider);
+      _snack(
+        cancel
+            ? 'Subscription cancelled. Access continues until the period ends.'
+            : 'Your subscription will continue as normal.',
+        AppColors.success,
+      );
+    } on ApiException catch (e) {
+      _snack(e.message, AppColors.danger);
+    } catch (_) {
+      _snack('Something went wrong. Please try again.', AppColors.danger);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _snack(String message, Color color) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: color),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = widget.sub.cancelAtPeriodEnd;
+    return Row(
+      children: [
+        Expanded(
+          child: pending
+              ? FilledButton(
+                  onPressed: _busy ? null : () => _run(cancel: false),
+                  child: const Text('Keep my subscription'),
+                )
+              : OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.danger,
+                    side: const BorderSide(color: AppColors.danger),
+                  ),
+                  onPressed: _busy ? null : () => _run(cancel: true),
+                  child: const Text('Cancel subscription'),
+                ),
+        ),
+      ],
     );
   }
 }
